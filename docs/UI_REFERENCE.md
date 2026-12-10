@@ -12,7 +12,7 @@ Este documento define las medidas, proporciones, tipografía, paleta de colores 
 - **Color principal de texto e iconos (Preset por defecto):** Blanco crema cálido `#EFE5C3` (`Cream`).
 - **Color secundario (artista / subtítulos / notificaciones en línea):** `#EFE5C3` con opacidad del `80%` (`Color(0xCCEFE5C3)`).
 - **Sombra paralela de texto (activada por defecto):**
-  - `Shadow(color = Color.Black.copy(alpha = 0.70f), offset = Offset(3f, 3f), blurRadius = 4f)`
+  - `Shadow(color = Color.Black.copy(alpha = 0.65f), offset = Offset(3f, 3f), blurRadius = 4f)`
   - Se aplica a reloj, fecha, título de canción, artista y nombres de aplicaciones.
 
 ---
@@ -36,16 +36,16 @@ Todo el contenido respeta `WindowInsets.safeDrawing` / `systemBars` para no sola
 | [Status Bar Inset]                               |
 |                                                  |
 |   10:55                         <-- Margen izq:  |
-|   Mon, May 4 65%                    32.dp        |
+|   Mon, May 4 65%                    28.dp        |
 |                                                  |
 |         Slowburn                <-- Margen izq:  |
-|         Cynthone, Sewerslvt -...    88.dp        |
+|         Cynthone, Sewerslvt -...    86.dp        |
 |         ->  <<  >  >>  [=]      (Alineado con    |
 |                                  texto de apps)  |
 |                                                  |
 |   (>)   Poweramp                <-- Icono 28.dp  |
 |                                     en caja      |
-|   (%)   Aves Libre                  36.dp +      |
+|   (%)   Aves Libre                  38.dp +      |
 |                                     20.dp gap    |
 |   [ ]   Material Files                           |
 |                                                  |
@@ -65,9 +65,9 @@ Todo el contenido respeta `WindowInsets.safeDrawing` / `systemBars` para no sola
 
 #### A. Bloque Superior: Reloj, Fecha y Batería (`Clock.kt`)
 - **Margen superior:** `WindowInsets.statusBars` + `24.dp`.
-- **Margen izquierdo:** `32.dp`.
+- **Margen izquierdo:** `28.dp`.
 - **Hora (`10:55`):**
-  - Tamaño: `42.sp` – `44.sp`.
+  - Tamaño: `38.sp`.
   - Formato: `24h` o `12h` según ajuste, con dos puntos (`:`) pixelados centrados.
 - **Sublínea (`Mon, May 4 65%`):**
   - Separación respecto a la hora: `6.dp`.
@@ -78,7 +78,7 @@ Todo el contenido respeta `WindowInsets.safeDrawing` / `systemBars` para no sola
 - **Visible solo cuando:** Existe una sesión multimedia activa o pausada recientemente en `MediaSessionManager`.
 - **Estilo de contenedor:** Sin tarjeta (`Card`), sin bordes y sin fondo sólido; flota directamente sobre el wallpaper.
 - **Separación superior respecto a la fecha:** `24.dp`.
-- **Alineación horizontal:** `paddingStart = 88.dp` (`32.dp` margen base + `36.dp` caja de icono + `20.dp` separación), de modo que el título de la canción quede verticalmente alineado con la primera letra de los nombres de las aplicaciones.
+- **Alineación horizontal:** `paddingStart = 86.dp` (`28.dp` margen base + `38.dp` caja de icono + `20.dp` separación), de modo que el título de la canción quede verticalmente alineado con la primera letra de los nombres de las aplicaciones.
 - **Elementos internos:**
   1. **Título de la pista (`Slowburn`):** `18.sp`, color `#EFE5C3`, `maxLines = 1`, `basicMarquee()`.
   2. **Artista y Álbum (`Cynthone, Sewerslvt - Draining Love Story...`):** `13.sp`, color `#EFE5C3` al `80%`, `maxLines = 1`, `basicMarquee()`, separación `2.dp`.
@@ -91,11 +91,11 @@ Todo el contenido respeta `WindowInsets.safeDrawing` / `systemBars` para no sola
 
 #### C. Bloque Inferior: Lista de Aplicaciones Favoritas (`AppRow.kt`)
 - **Separación superior respecto al reproductor:** `28.dp` (o `36.dp` respecto al reloj si no hay música activa).
-- **Margen izquierdo:** `32.dp`.
+- **Margen izquierdo:** `28.dp`.
 - **Margen derecho:** `48.dp` (reservado para el riel lateral invisible/táctil `SideRail` o `WaveAlphabetRail`).
 - **Separación vertical entre filas:** `20.dp` – `22.dp`.
 - **Anatomía de cada fila (`AppRow`):**
-  - **Caja de icono:** Tamaño fijo `36.dp` x `36.dp`, contenido centrado con `ContentScale.Fit`.
+  - **Caja de icono:** Tamaño fijo `38.dp` x `38.dp`, contenido centrado con `ContentScale.Fit`.
   - **Estilo del icono:** Icono lineal monocromático de trazo fino (`1.5.dp` – `2.dp` de grosor) tintado en `#EFE5C3` (`BlendMode.SrcIn`).
     - *Regla anti-bloques:* Nunca renderizar fondos cuadrados sólidos de `AdaptiveIconDrawable`. Si el icono no proviene de un Icon Pack ni tiene capa monocromática/silueta limpia, dibujar la inicial de la app en fuente pixel dentro de un círculo fino de `1.5.dp`.
   - **Separación icono -> texto:** `20.dp`.
@@ -106,8 +106,8 @@ Todo el contenido respeta `WindowInsets.safeDrawing` / `systemBars` para no sola
 
 ## 4. Ventanas Flotantes y Riel Lateral
 - **Pop-up de App (al deslizar a la derecha sobre un favorito):**
-  - Fondo oscuro semitransparente `Color.Black.copy(alpha = 0.88f)`.
-  - Borde fino continuo de `1.5.dp` en color `#EFE5C3`, esquinas rectas o ligeramente redondeadas (`4.dp` para mantener estética retro).
+  - Fondo oscuro semitransparente `palette.sheet.copy(alpha = 0.92f)`.
+  - Borde fino continuo de `1.5.dp` en color `#EFE5C3`, esquinas rectas o ligeramente redondeadas (`6.dp` para mantener estética retro).
   - Tipografía pixelada en todas sus opciones (`Notifications`, `Shortcuts`, `Actions`).
 - **Riel Lateral (`SideRail`):**
   - Ubicado en el borde derecho (`paddingEnd = 8.dp`), protegido con `Modifier.systemGestureExclusion()`.

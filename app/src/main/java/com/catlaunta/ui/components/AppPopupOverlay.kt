@@ -11,7 +11,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -55,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.catlaunta.R
 import com.catlaunta.data.NotificationDetail
 import com.catlaunta.data.ShortcutUi
+import com.catlaunta.model.AppCategory
 import com.catlaunta.model.AppFolder
 import com.catlaunta.model.AppInfo
 import com.catlaunta.ui.theme.LocalLauncherFonts
@@ -97,6 +102,9 @@ fun AppPopupOverlay(
     onRenameApp: (String?) -> Unit,
     onToggleFolderMembership: (String) -> Unit,
     onCreateFolderWithApp: (String) -> Unit,
+    categoryOverride: AppCategory?,
+    effectiveCategory: AppCategory,
+    onSetAppCategory: (AppCategory?) -> Unit,
     onRenameFolder: (String) -> Unit,
     onRemoveAppFromFolder: (String) -> Unit,
     onDeleteFolder: () -> Unit,
@@ -105,6 +113,8 @@ fun AppPopupOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .imePadding()
             .background(Color.Black.copy(alpha = 0.60f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -155,6 +165,9 @@ fun AppPopupOverlay(
                                 onRenameApp = onRenameApp,
                                 onToggleFolderMembership = onToggleFolderMembership,
                                 onCreateFolderWithApp = onCreateFolderWithApp,
+                                categoryOverride = categoryOverride,
+                                effectiveCategory = effectiveCategory,
+                                onSetAppCategory = onSetAppCategory,
                                 onDismiss = onDismiss,
                             )
                         }
@@ -198,6 +211,9 @@ private fun AppPopupContent(
     onRenameApp: (String?) -> Unit,
     onToggleFolderMembership: (String) -> Unit,
     onCreateFolderWithApp: (String) -> Unit,
+    categoryOverride: AppCategory?,
+    effectiveCategory: AppCategory,
+    onSetAppCategory: (AppCategory?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val palette = LocalLauncherPalette.current
@@ -210,6 +226,7 @@ private fun AppPopupContent(
     var renameText by remember(app.packageName, displayName) { mutableStateOf(displayName) }
     var foldersOpen by remember(app.packageName) { mutableStateOf(false) }
     var newFolderName by remember(app.packageName) { mutableStateOf("") }
+    var categoryOpen by remember(app.packageName) { mutableStateOf(false) }
 
     Row(
         modifier = Modifier
@@ -511,6 +528,27 @@ private fun AppPopupContent(
     }
 
     PopupActionRow(
+        label = stringResource(R.string.popup_category),
+        onClick = { categoryOpen = !categoryOpen },
+    ) { tint -> CategoryGlyphIcon(effectiveCategory, tint, Modifier.size(22.dp)) }
+    AnimatedVisibility(visible = categoryOpen) {
+        Column(modifier = Modifier.padding(start = 8.dp, top = 2.dp, bottom = 6.dp)) {
+            CategoryChoiceRow(
+                label = stringResource(R.string.category_auto),
+                selected = categoryOverride == null,
+                onClick = { onSetAppCategory(null) },
+            )
+            AppCategory.entries.forEach { category ->
+                CategoryChoiceRow(
+                    label = categoryLabel(category),
+                    selected = categoryOverride == category,
+                    onClick = { onSetAppCategory(category) },
+                )
+            }
+        }
+    }
+
+    PopupActionRow(
         label = stringResource(R.string.action_app_info),
         icon = Icons.Filled.Info,
         onClick = onAppInfo,
@@ -778,3 +816,49 @@ private fun PixelTextField(
         },
     )
 }
+
+
+@Composable
+private fun CategoryChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    val palette = LocalLauncherPalette.current
+    val fonts = LocalLauncherFonts.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            color = palette.text,
+            fontFamily = fonts.body,
+            fontSize = 15.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(shadow = LocalLauncherShadow.current),
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) {
+            Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                tint = palette.accent,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun categoryLabel(category: AppCategory): String = stringResource(
+    when (category) {
+        AppCategory.AUDIO -> R.string.category_audio
+        AppCategory.MEDIA -> R.string.category_media
+        AppCategory.TOOLS -> R.string.category_tools
+        AppCategory.INTERNET -> R.string.category_internet
+        AppCategory.SYSTEM -> R.string.category_system
+        AppCategory.GAMES -> R.string.category_games
+    },
+)

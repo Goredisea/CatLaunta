@@ -3,6 +3,7 @@ package com.catlaunta.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -40,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.catlaunta.ui.theme.LocalLauncherShadow
 import com.catlaunta.ui.theme.LocalLauncherFonts
+import com.catlaunta.model.AppCategory
+import com.catlaunta.model.SideRailMode
 import com.catlaunta.ui.theme.LocalLauncherPalette
 import kotlin.math.exp
 
@@ -52,7 +55,35 @@ const val RAIL_HOME = "★"
  * active section. The strip is wide enough to grab without hiding app labels.
  */
 @Composable
-fun WaveAlphabetRail(
+fun SideRail(
+    mode: SideRailMode,
+    letters: List<String>,
+    selectedLetter: String?,
+    selectedCategory: AppCategory?,
+    onSelectLetter: (String) -> Unit,
+    onSelectCategory: (AppCategory) -> Unit,
+    modifier: Modifier = Modifier,
+    onScrubFinished: () -> Unit = {},
+) {
+    when (mode) {
+        SideRailMode.WAVE -> WaveRail(
+            letters = letters,
+            selectedLetter = selectedLetter,
+            onSelect = onSelectLetter,
+            modifier = modifier,
+            onScrubFinished = onScrubFinished,
+        )
+        SideRailMode.CATEGORIES -> CategoryRail(
+            selectedCategory = selectedCategory,
+            onSelectCategory = onSelectCategory,
+            onHomeClick = { onSelectLetter(RAIL_HOME) },
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun WaveRail(
     letters: List<String>,
     selectedLetter: String?,
     onSelect: (String) -> Unit,
@@ -224,5 +255,75 @@ fun WaveAlphabetRail(
                     }
                 },
         )
+    }
+}
+
+
+/**
+ * Category rail: home star plus the six category glyphs. Tapping one jumps
+ * to its section in the grouped-by-category list. Protected from the system
+ * back gesture like the wave rail.
+ */
+@Composable
+private fun CategoryRail(
+    selectedCategory: AppCategory?,
+    onSelectCategory: (AppCategory) -> Unit,
+    onHomeClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalLauncherPalette.current
+    val entries = AppCategory.entries
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxHeight()
+            .width(46.dp)
+            .systemGestureExclusion(),
+    ) {
+        val available: androidx.compose.ui.unit.Dp =
+            if (maxHeight.value.isFinite() && maxHeight > 1.dp) {
+                maxHeight - 12.dp
+            } else {
+                480.dp
+            }
+        val cell = (available / (entries.size + 1)).coerceAtMost(44.dp).coerceAtLeast(34.dp)
+        val railHeight = cell * (entries.size + 1)
+        val top = (maxHeight - railHeight) / 2
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .offset(y = top)
+                .width(44.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val homeSelected = selectedCategory == null
+            Box(
+                modifier = Modifier
+                    .size(width = 44.dp, height = cell)
+                    .clickable(onClick = onHomeClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = RAIL_HOME,
+                    color = palette.text.copy(alpha = if (homeSelected) 1f else 0.62f),
+                    fontSize = 15.sp,
+                )
+            }
+            entries.forEach { category ->
+                val selected = category == selectedCategory
+                Box(
+                    modifier = Modifier
+                        .size(width = 44.dp, height = cell)
+                        .clickable { onSelectCategory(category) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CategoryGlyphIcon(
+                        category = category,
+                        tint = palette.text.copy(alpha = if (selected) 1f else 0.62f),
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        }
     }
 }

@@ -48,7 +48,9 @@ class AppRepository(context: Context) {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
 
         @Suppress("DEPRECATION")
-        val resolveInfos = packageManager.queryIntentActivities(intent, 0)
+        val resolveInfos: List<android.content.pm.ResolveInfo> = runCatching {
+            packageManager.queryIntentActivities(intent, 0)
+        }.getOrDefault(emptyList())
 
         val result = ArrayList<AppInfo>(resolveInfos.size)
         for (resolveInfo in resolveInfos) {
@@ -57,25 +59,33 @@ class AppRepository(context: Context) {
             val activityName = activityInfo.name ?: continue
             if (packageName == appContext.packageName) continue
 
-            val label = resolveInfo.loadLabel(packageManager)?.toString()
+            val label = runCatching { resolveInfo.loadLabel(packageManager)?.toString() }
+                .getOrNull()
                 ?.takeIf { it.isNotBlank() }
                 ?: packageName
 
             val component = ComponentName(packageName, activityName)
-            val icon = loadIcon(
-                packageName = packageName,
-                activityName = activityName,
-                label = label,
-                component = component,
-                style = style,
-                resolveInfo = resolveInfo,
-            ) ?: continue
+            // One corrupt app icon must never lose the rest of the list.
+            val icon = runCatching {
+                loadIcon(
+                    packageName = packageName,
+                    activityName = activityName,
+                    label = label,
+                    component = component,
+                    style = style,
+                    resolveInfo = resolveInfo,
+                )
+            }.getOrNull() ?: IconCache.asImage(fallback(label, style))
 
+            val category = runCatching {
+                packageManager.getApplicationInfo(packageName, 0).category
+            }.getOrDefault(-1)
             result += AppInfo(
                 label = label.trim(),
                 packageName = packageName,
                 activityName = activityName,
                 icon = icon,
+                category = category,
             )
         }
 

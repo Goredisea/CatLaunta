@@ -7,8 +7,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.text.format.DateFormat
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -38,9 +38,9 @@ import kotlinx.coroutines.delay
 
 /**
  * The top of the home list: a large clock plus one compact date/battery line.
- * The header is deliberately clean — a short tap opens search and a
- * long-press anywhere on it opens the widget menu. It scrolls away with the
- * rest of the list.
+ * The header is deliberately clean — a short tap opens search, a double-tap
+ * runs the configured gesture, and a long-press anywhere on it opens the
+ * widget menu. It scrolls away with the rest of the list.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -48,6 +48,7 @@ fun ClockHeader(
     settings: LauncherSettings,
     onSearch: () -> Unit,
     onLongPress: () -> Unit,
+    onDoubleTap: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -117,12 +118,13 @@ fun ClockHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onSearch,
-                onLongClick = onLongPress,
-            ),
+            .pointerInput(onSearch, onLongPress, onDoubleTap) {
+                detectTapGestures(
+                    onTap = { onSearch() },
+                    onDoubleTap = { onDoubleTap() },
+                    onLongPress = { onLongPress() },
+                )
+            },
     ) {
         if (settings.showClock) {
             Text(

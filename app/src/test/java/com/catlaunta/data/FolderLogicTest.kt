@@ -79,6 +79,12 @@ class FolderLogicTest {
     }
 
     @Test
+    fun folderCodecDeduplicatesIds() {
+        val decoded = FolderCodec.decodeFolders("same|One|com.a;same|Two|com.b;other|Three|com.c")
+        assertEquals(listOf("same", "other"), decoded.map { it.id })
+    }
+
+    @Test
     fun aliasCodecRoundTripsAndSkipsMalformed() {
         val aliases = mapOf(
             "com.a" to "My | App,;\\name",

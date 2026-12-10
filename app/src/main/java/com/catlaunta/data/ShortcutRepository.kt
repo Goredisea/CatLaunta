@@ -34,7 +34,11 @@ class ShortcutRepository(context: Context) {
 
     suspend fun loadShortcuts(packageName: String): List<ShortcutUi> =
         withContext(Dispatchers.IO) {
-            if (packageName.isBlank() || !hasHostPermission()) return@withContext emptyList()
+            runCatching { loadShortcutsInternal(packageName) }.getOrDefault(emptyList())
+        }
+
+    private fun loadShortcutsInternal(packageName: String): List<ShortcutUi> {
+            if (packageName.isBlank() || !hasHostPermission()) return emptyList()
 
             val query = LauncherApps.ShortcutQuery().apply {
                 setPackage(packageName)
@@ -48,14 +52,15 @@ class ShortcutRepository(context: Context) {
                 launcherApps?.getShortcuts(query, Process.myUserHandle()).orEmpty()
             }.getOrDefault(emptyList())
 
-            infos.mapNotNull { info: ShortcutInfo ->
+            return infos.mapNotNull { info: ShortcutInfo ->
                 val label = info.shortLabel ?: info.longLabel ?: info.id
                 if (label.isNullOrBlank()) return@mapNotNull null
                 // ShortcutInfo exposes no public icon; the host app's icon
                 // identifies the row just as well.
                 val icon = runCatching {
                     appContext.packageManager.getApplicationIcon(packageName)
-                }.getOrNull()?.let { IconCache.asImage(IconCache.rasterize(it)) }
+                        ?.let { IconCache.asImage(IconCache.rasterize(it)) }
+                }.getOrNull()
                 ShortcutUi(id = info.id, label = label.toString(), icon = icon, info = info)
             }
                 .distinctBy { it.id }

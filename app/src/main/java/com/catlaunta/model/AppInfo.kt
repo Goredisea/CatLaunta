@@ -8,6 +8,8 @@ data class AppInfo(
     val packageName: String,
     val activityName: String,
     val icon: ImageBitmap,
+    /** Raw `ApplicationInfo.category` code, -1 when unspecified. */
+    val category: Int = -1,
 ) {
     val key: String get() = "$packageName/$activityName"
 

@@ -11,13 +11,16 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.catlaunta.model.AppCategory
 import com.catlaunta.model.AppFolder
 import com.catlaunta.model.ClockStyle
 import com.catlaunta.model.FontPreset
+import com.catlaunta.model.GestureAction
 import com.catlaunta.model.IconStyleMode
 import com.catlaunta.model.LauncherColorPreset
 import com.catlaunta.model.LauncherSettings
-import java.io.IOException
+import com.catlaunta.model.SideRailMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -33,38 +36,55 @@ class SettingsRepository(context: Context) {
 
     val settingsFlow: Flow<LauncherSettings> = store.data
         .catch { error ->
-            if (error is IOException) emit(emptyPreferences()) else throw error
+            if (error is CancellationException) throw error
+            emit(emptyPreferences())
         }
         .map { it.toLauncherSettings() }
 
     /** One ordered, comma-separated list so favorites keep their order. */
     val favouritePackageNamesFlow: Flow<List<String>> = store.data
         .catch { error ->
-            if (error is IOException) emit(emptyPreferences()) else throw error
+            if (error is CancellationException) throw error
+            emit(emptyPreferences())
         }
         .map { preferences ->
             preferences[FAVOURITES_KEY]
                 ?.split(",")
                 ?.filter { it.isNotBlank() }
                 ?: emptyList()
-        }
+        }.map { it.distinct() }
 
     val hiddenPackageNamesFlow: Flow<Set<String>> = store.data
         .catch { error ->
-            if (error is IOException) emit(emptyPreferences()) else throw error
+            if (error is CancellationException) throw error
+            emit(emptyPreferences())
         }
         .map { it[HIDDEN_APPS_KEY] ?: emptySet() }
 
     val appFoldersFlow: Flow<List<AppFolder>> = store.data
         .catch { error ->
-            if (error is IOException) emit(emptyPreferences()) else throw error
+            if (error is CancellationException) throw error
+            emit(emptyPreferences())
         }
         .map { FolderCodec.decodeFolders(it[APP_FOLDERS_KEY]) }
+
+    /** Manual category overrides per package (pop-up picker). */
+    val appCategoryOverridesFlow: Flow<Map<String, AppCategory>> = store.data
+        .catch { error ->
+            if (error is CancellationException) throw error
+            emit(emptyPreferences())
+        }
+        .map { preferences ->
+            FolderCodec.decodeAliases(preferences[APP_CATEGORIES_KEY]).mapNotNull { (pkg, name) ->
+                AppCategory.entries.firstOrNull { it.name == name }?.let { pkg to it }
+            }.toMap()
+        }
 
     /** Custom display names per package, keyed by package name. */
     val appAliasesFlow: Flow<Map<String, String>> = store.data
         .catch { error ->
-            if (error is IOException) emit(emptyPreferences()) else throw error
+            if (error is CancellationException) throw error
+            emit(emptyPreferences())
         }
         .map { FolderCodec.decodeAliases(it[APP_ALIASES_KEY]) }
 
@@ -90,6 +110,14 @@ class SettingsRepository(context: Context) {
     suspend fun setAppFolders(folders: List<AppFolder>) {
         store.edit { preferences ->
             preferences[APP_FOLDERS_KEY] = FolderCodec.encodeFolders(folders)
+        }
+    }
+
+    suspend fun setAppCategoryOverrides(overrides: Map<String, AppCategory>) {
+        store.edit { preferences ->
+            preferences[APP_CATEGORIES_KEY] = FolderCodec.encodeAliases(
+                overrides.mapValues { it.value.name },
+            )
         }
     }
 
@@ -120,6 +148,18 @@ class SettingsRepository(context: Context) {
             clockStyle = this[CLOCK_STYLE_KEY]
                 ?.let { name -> ClockStyle.entries.firstOrNull { it.name == name } }
                 ?: defaults.clockStyle,
+            swipeUpAction = this[SWIPE_UP_KEY]
+                ?.let { name -> GestureAction.entries.firstOrNull { it.name == name } }
+                ?: defaults.swipeUpAction,
+            swipeDownAction = this[SWIPE_DOWN_KEY]
+                ?.let { name -> GestureAction.entries.firstOrNull { it.name == name } }
+                ?: defaults.swipeDownAction,
+            doubleTapAction = this[DOUBLE_TAP_KEY]
+                ?.let { name -> GestureAction.entries.firstOrNull { it.name == name } }
+                ?: defaults.doubleTapAction,
+            sideRailMode = this[SIDE_RAIL_MODE_KEY]
+                ?.let { name -> SideRailMode.entries.firstOrNull { it.name == name } }
+                ?: defaults.sideRailMode,
             showMediaWidget = this[SHOW_MEDIA_WIDGET_KEY] ?: defaults.showMediaWidget,
             textShadowEnabled = this[TEXT_SHADOW_KEY] ?: defaults.textShadowEnabled,
             uiScale = (this[UI_SCALE_KEY] ?: defaults.uiScale).coerceIn(0.85f, 1.3f),
@@ -146,6 +186,10 @@ class SettingsRepository(context: Context) {
         this[SHOW_BATTERY_KEY] = settings.showBattery
         settings.clock24h?.let { this[CLOCK_24H_KEY] = it } ?: remove(CLOCK_24H_KEY)
         this[CLOCK_STYLE_KEY] = settings.clockStyle.name
+        this[SWIPE_UP_KEY] = settings.swipeUpAction.name
+        this[SWIPE_DOWN_KEY] = settings.swipeDownAction.name
+        this[DOUBLE_TAP_KEY] = settings.doubleTapAction.name
+        this[SIDE_RAIL_MODE_KEY] = settings.sideRailMode.name
         this[SHOW_MEDIA_WIDGET_KEY] = settings.showMediaWidget
         this[TEXT_SHADOW_KEY] = settings.textShadowEnabled
         this[UI_SCALE_KEY] = settings.uiScale.coerceIn(0.85f, 1.3f)
@@ -186,5 +230,10 @@ class SettingsRepository(context: Context) {
         val DIM_KEY = floatPreferencesKey("wallpaperDim")
         val APP_FOLDERS_KEY = stringPreferencesKey("app_folders")
         val APP_ALIASES_KEY = stringPreferencesKey("app_aliases")
+        val APP_CATEGORIES_KEY = stringPreferencesKey("app_categories")
+        val SWIPE_UP_KEY = stringPreferencesKey("gestureSwipeUp")
+        val SWIPE_DOWN_KEY = stringPreferencesKey("gestureSwipeDown")
+        val DOUBLE_TAP_KEY = stringPreferencesKey("gestureDoubleTap")
+        val SIDE_RAIL_MODE_KEY = stringPreferencesKey("sideRailMode")
     }
 }

@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.catlaunta.model.AppCategoryMapper
 import com.catlaunta.model.AppInfo
 import com.catlaunta.model.LauncherSettings
 import com.catlaunta.ui.components.AppPopupOverlay
@@ -52,6 +53,7 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     val notificationDetails by viewModel.notificationDetails.collectAsState()
     val folders by viewModel.appFolders.collectAsState()
     val aliases by viewModel.appAliases.collectAsState()
+    val categoryOverrides by viewModel.appCategoryOverrides.collectAsState()
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -59,6 +61,7 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshNotificationAccess()
                 viewModel.refreshMedia()
+                viewModel.refreshAccessibilityAccess()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -162,6 +165,7 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
                 apps = visibleApps,
                 favoriteApps = favoriteApps,
                 folders = folders,
+                categoryOverrides = categoryOverrides,
                 settings = settings,
                 mediaState = mediaState,
                 notificationPreviews = notificationPreviews,
@@ -177,6 +181,8 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
                 onMediaSkipNext = viewModel::skipToNext,
                 onMediaCycleMode = viewModel::cyclePlaybackMode,
                 onMediaOpenPlayer = viewModel::openMediaPlayer,
+                onExpandNotifications = { viewModel.expandNotifications() },
+                onLockScreen = { viewModel.lockScreen() },
             )
         }
 
@@ -209,7 +215,9 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
             }
             LaunchedEffect(target) {
                 popupShortcuts = when (target) {
-                    is PopupTarget.App -> viewModel.loadShortcuts(target.packageName)
+                    is PopupTarget.App -> runCatching {
+                        viewModel.loadShortcuts(target.packageName)
+                    }.getOrDefault(emptyList())
                     is PopupTarget.Folder -> emptyList()
                 }
             }
@@ -247,6 +255,13 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
                 },
                 onCreateFolderWithApp = { name ->
                     rawApp?.let { viewModel.createFolder(name, it.packageName) }
+                },
+                categoryOverride = rawApp?.let { categoryOverrides[it.packageName] },
+                effectiveCategory = rawApp?.let {
+                    AppCategoryMapper.resolve(it.category, categoryOverrides[it.packageName])
+                } ?: com.catlaunta.model.AppCategory.SYSTEM,
+                onSetAppCategory = { category ->
+                    rawApp?.let { viewModel.setAppCategory(it.packageName, category) }
                 },
                 onRenameFolder = { name ->
                     folder?.let { viewModel.renameFolder(it.id, name) }

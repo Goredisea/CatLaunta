@@ -14,6 +14,7 @@ import com.catlaunta.data.SettingsRepository
 import com.catlaunta.data.ShortcutRepository
 import com.catlaunta.data.ShortcutUi
 import com.catlaunta.data.toIconStyle
+import com.catlaunta.model.AppCategory
 import com.catlaunta.model.AppFolder
 import com.catlaunta.model.AppInfo
 import com.catlaunta.model.IconPackInfo
@@ -69,6 +70,14 @@ class LauncherViewModel(
     private val _appAliases = MutableStateFlow<Map<String, String>>(emptyMap())
     val appAliases: StateFlow<Map<String, String>> = _appAliases.asStateFlow()
 
+    /** Manual category overrides per package (pop-up picker). */
+    private val _appCategoryOverrides = MutableStateFlow<Map<String, AppCategory>>(emptyMap())
+    val appCategoryOverrides: StateFlow<Map<String, AppCategory>> =
+        _appCategoryOverrides.asStateFlow()
+
+    private val _accessibilityEnabled = MutableStateFlow(false)
+    val accessibilityEnabled: StateFlow<Boolean> = _accessibilityEnabled.asStateFlow()
+
     private val _homeResetTick = MutableStateFlow(0)
     /** Incremented when the system Home intent asks the launcher to reset. */
     val homeResetTick: StateFlow<Int> = _homeResetTick.asStateFlow()
@@ -96,6 +105,7 @@ class LauncherViewModel(
         favouriteNames
             .mapNotNull { packageName -> apps.firstOrNull { it.packageName == packageName } }
             .filterNot { it.packageName in hidden }
+            .distinctBy { it.packageName }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private var reloadJob: Job? = null
@@ -127,10 +137,14 @@ class LauncherViewModel(
         viewModelScope.launch {
             preferences.appAliasesFlow.collect { _appAliases.value = it }
         }
+        viewModelScope.launch {
+            preferences.appCategoryOverridesFlow.collect { _appCategoryOverrides.value = it }
+        }
         reload()
         refreshIconPacks()
         mediaRepository.start()
         refreshNotificationAccess()
+        refreshAccessibilityAccess()
     }
 
     /** Re-reads media sessions; call on resume so a fresh session shows up. */
@@ -255,6 +269,23 @@ class LauncherViewModel(
     fun deleteFolder(folderId: String) {
         val updated = FolderLogic.delete(_appFolders.value, folderId)
         viewModelScope.launch { preferences.setAppFolders(updated) }
+    }
+
+    fun refreshAccessibilityAccess() {
+        _accessibilityEnabled.value = mediaRepository.isLockAccessibilityEnabled()
+    }
+
+    fun expandNotifications(): Boolean = mediaRepository.expandNotifications()
+
+    fun lockScreen(): Boolean = mediaRepository.lockScreen()
+
+    fun setAppCategory(packageName: String, category: AppCategory?) {
+        val updated = if (category == null) {
+            _appCategoryOverrides.value - packageName
+        } else {
+            _appCategoryOverrides.value + (packageName to category)
+        }
+        viewModelScope.launch { preferences.setAppCategoryOverrides(updated) }
     }
 
     fun dismissNotification(key: String) = NotificationDetailStore.cancel(key)

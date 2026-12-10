@@ -34,10 +34,10 @@ class CatNotificationListener : NotificationListenerService() {
         val active = runCatching { activeNotifications }
             .getOrDefault(emptyArray<StatusBarNotification>())
 
-        val candidates = active.mapNotNull { it.toCandidate() }
+        val candidates = active.mapNotNull { runCatching { it.toCandidate() }.getOrNull() }
         NotificationPreviewStore.replace(candidates)
 
-        val details = active.mapNotNull { it.toDetail() }
+        val details = active.mapNotNull { runCatching { it.toDetail() }.getOrNull() }
         NotificationDetailStore.replace(details)
     }
 

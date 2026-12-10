@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,10 +33,21 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +72,11 @@ fun FavoritesEditorScreen(
 ) {
     val palette = LocalLauncherPalette.current
     val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val itemHeightPx = with(density) { 58.dp.toPx() }
+    var draggingKey by remember { mutableStateOf<String?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
 
     Box(
         modifier = Modifier
@@ -130,6 +147,7 @@ fun FavoritesEditorScreen(
                         AllAppsHeader(text = stringResource(R.string.favorites))
                     }
                     items(favoriteApps, key = { "fav:${it.key}" }) { app ->
+                        val isDragging = draggingKey == app.key
                         FavoriteEditRow(
                             app = app,
                             canMoveUp = favoriteApps.indexOf(app) > 0,
@@ -137,6 +155,43 @@ fun FavoritesEditorScreen(
                             onMoveUp = { onMove(app, -1) },
                             onMoveDown = { onMove(app, 1) },
                             onRemove = { onToggleFavorite(app) },
+                            isDragging = isDragging,
+                            dragOffsetY = if (isDragging) dragOffsetY else 0f,
+                            onDragStart = {
+                                draggingKey = app.key
+                                dragOffsetY = 0f
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            },
+                            onDragDelta = { delta ->
+                                dragOffsetY += delta
+                                var index = favoriteApps.indexOf(app)
+                                while (dragOffsetY > itemHeightPx / 2f) {
+                                    if (index < favoriteApps.lastIndex) {
+                                        onMove(app, 1)
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        dragOffsetY -= itemHeightPx
+                                        index++
+                                    } else {
+                                        dragOffsetY = itemHeightPx / 2f
+                                        break
+                                    }
+                                }
+                                while (dragOffsetY < -itemHeightPx / 2f) {
+                                    if (index > 0) {
+                                        onMove(app, -1)
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        dragOffsetY += itemHeightPx
+                                        index--
+                                    } else {
+                                        dragOffsetY = -itemHeightPx / 2f
+                                        break
+                                    }
+                                }
+                            },
+                            onDragEnd = {
+                                draggingKey = null
+                                dragOffsetY = 0f
+                            },
                         )
                     }
                 }
@@ -164,12 +219,34 @@ private fun FavoriteEditRow(
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onRemove: () -> Unit,
+    isDragging: Boolean = false,
+    dragOffsetY: Float = 0f,
+    onDragStart: () -> Unit = {},
+    onDragDelta: (Float) -> Unit = {},
+    onDragEnd: () -> Unit = {},
 ) {
     val palette = LocalLauncherPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(58.dp),
+            .height(58.dp)
+            .zIndex(if (isDragging) 1f else 0f)
+            .graphicsLayer { translationY = dragOffsetY }
+            .background(
+                if (isDragging) palette.rowPressed else androidx.compose.ui.graphics.Color.Transparent,
+                androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+            )
+            .pointerInput(app.key) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { onDragStart() },
+                    onDragEnd = onDragEnd,
+                    onDragCancel = onDragEnd,
+                    onDrag = { change, amount ->
+                        change.consume()
+                        onDragDelta(amount.y)
+                    },
+                )
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(

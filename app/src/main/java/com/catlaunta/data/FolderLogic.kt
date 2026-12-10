@@ -100,7 +100,7 @@ object FolderCodec {
                 ?.distinct()
                 .orEmpty()
             AppFolder(id = id, name = name, packageNames = packages)
-        }
+        }.distinctBy { it.id }
     }
 
     fun encodeAliases(aliases: Map<String, String>): String =

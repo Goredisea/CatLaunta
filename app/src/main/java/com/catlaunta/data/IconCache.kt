@@ -49,14 +49,24 @@ class IconCache {
         private const val INITIAL_STROKE_DP = 1.5f
         private const val OUTLINE_RADIUS_FRACTION = 0.021f
 
+        private fun blankBitmap(width: Int, height: Int): Bitmap =
+            runCatching {
+                Bitmap.createBitmap(
+                    width.coerceAtLeast(1),
+                    height.coerceAtLeast(1),
+                    Bitmap.Config.ARGB_8888,
+                )
+            }.getOrElse { Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888) }
+
         /** Draws any drawable into a square bitmap with transparent padding. */
-        fun rasterize(drawable: Drawable, sizePx: Int = ICON_SIZE): Bitmap {
-            val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            drawable.setBounds(0, 0, sizePx, sizePx)
-            drawable.draw(canvas)
-            return bitmap
-        }
+        fun rasterize(drawable: Drawable, sizePx: Int = ICON_SIZE): Bitmap =
+            runCatching {
+                val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
+                drawable.setBounds(0, 0, sizePx, sizePx)
+                drawable.draw(canvas)
+                bitmap
+            }.getOrDefault(blankBitmap(sizePx, sizePx))
 
         /**
          * Niagara Outline rendering: keeps only the morphological contour of
@@ -64,7 +74,11 @@ class IconCache {
          * transparent interior. At the 192px icon size the radius below makes
          * the stroke about 8px wide, i.e. ~1.6dp at the 38dp display size.
          */
-        fun outline(source: Bitmap, colorArgb: Int): Bitmap {
+        fun outline(source: Bitmap, colorArgb: Int): Bitmap =
+            runCatching { outlineInternal(source, colorArgb) }
+                .getOrDefault(blankBitmap(source.width, source.height))
+
+        private fun outlineInternal(source: Bitmap, colorArgb: Int): Bitmap {
             val pixels = IntArray(source.width * source.height)
             source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
             val radius = (source.width * OUTLINE_RADIUS_FRACTION)
@@ -87,7 +101,11 @@ class IconCache {
             return tinted
         }
 
-        fun tint(source: Bitmap, colorArgb: Int): Bitmap {
+        fun tint(source: Bitmap, colorArgb: Int): Bitmap =
+            runCatching { tintInternal(source, colorArgb) }
+                .getOrDefault(blankBitmap(source.width, source.height))
+
+        private fun tintInternal(source: Bitmap, colorArgb: Int): Bitmap {
             val tinted = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(tinted)
             canvas.drawBitmap(source, 0f, 0f, null)
@@ -104,6 +122,14 @@ class IconCache {
          * This normalizes adaptive foreground safe-zone padding and legacy icons.
          */
         fun trimAndFit(
+            source: Bitmap,
+            sizePx: Int = ICON_SIZE,
+            paddingFraction: Float = 0.06f,
+        ): Bitmap =
+            runCatching { trimAndFitInternal(source, sizePx, paddingFraction) }
+                .getOrDefault(blankBitmap(sizePx, sizePx))
+
+        private fun trimAndFitInternal(
             source: Bitmap,
             sizePx: Int = ICON_SIZE,
             paddingFraction: Float = 0.06f,
@@ -136,20 +162,28 @@ class IconCache {
             return output
         }
 
-        fun hasContent(bitmap: Bitmap): Boolean {
+        fun hasContent(bitmap: Bitmap): Boolean = runCatching {
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-            return IconAnalysis.hasContent(pixels, bitmap.width, bitmap.height)
-        }
+            IconAnalysis.hasContent(pixels, bitmap.width, bitmap.height)
+        }.getOrDefault(false)
 
-        fun isSolidBlock(bitmap: Bitmap): Boolean {
+        fun isSolidBlock(bitmap: Bitmap): Boolean = runCatching {
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-            return IconAnalysis.isSolidBlock(pixels, bitmap.width, bitmap.height)
-        }
+            IconAnalysis.isSolidBlock(pixels, bitmap.width, bitmap.height)
+        }.getOrDefault(false)
 
         /** Thin circle + initial glyph, used when an icon is a solid block. */
         fun fallbackInitial(
+            label: String,
+            tintArgb: Int,
+            typeface: Typeface,
+            sizePx: Int = ICON_SIZE,
+        ): Bitmap = runCatching { fallbackInitialInternal(label, tintArgb, typeface, sizePx) }
+            .getOrDefault(blankBitmap(sizePx, sizePx))
+
+        private fun fallbackInitialInternal(
             label: String,
             tintArgb: Int,
             typeface: Typeface,

@@ -136,7 +136,7 @@ class MediaRepository(context: Context) {
 
     private val sessionsListener =
         MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
-            attachBest(controllers.orEmpty())
+            runCatching { attachBest(controllers.orEmpty()) }
         }
 
     fun start() {
@@ -163,27 +163,45 @@ class MediaRepository(context: Context) {
         attachBest(activeSessions())
     }
 
+    fun isLockAccessibilityEnabled(): Boolean {
+        if (CatLockAccessibilityService.isAvailable()) return true
+        return runCatching {
+            val enabled = android.provider.Settings.Secure.getString(
+                appContext.contentResolver,
+                android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            ) ?: return false
+            val component = ComponentName(appContext, CatLockAccessibilityService::class.java)
+            enabled.split(':').any { it == component.flattenToString() }
+        }.getOrDefault(false)
+    }
+
     fun isNotificationAccessEnabled(): Boolean = runCatching {
         NotificationManagerCompat.getEnabledListenerPackages(appContext)
             .contains(appContext.packageName)
     }.getOrDefault(false)
 
+    fun expandNotifications(): Boolean = SystemBarActions.expandNotifications(appContext)
+
+    fun lockScreen(): Boolean = SystemBarActions.lockScreen()
+
     fun togglePlayPause() {
         val current = controller ?: return
-        val transport = current.transportControls
-        if (current.playbackState?.state == PlaybackState.STATE_PLAYING) {
-            transport.pause()
-        } else {
-            transport.play()
+        runCatching {
+            val transport = current.transportControls
+            if (current.playbackState?.state == PlaybackState.STATE_PLAYING) {
+                transport.pause()
+            } else {
+                transport.play()
+            }
         }
     }
 
     fun skipToNext() {
-        controller?.transportControls?.skipToNext()
+        runCatching { controller?.transportControls?.skipToNext() }
     }
 
     fun skipToPrevious() {
-        controller?.transportControls?.skipToPrevious()
+        runCatching { controller?.transportControls?.skipToPrevious() }
     }
 
     fun cycleMode() {
@@ -195,7 +213,7 @@ class MediaRepository(context: Context) {
             canShuffle = snapshot.canShuffle,
             canRepeat = snapshot.canRepeat,
         ) ?: return
-        val compat = compatController(current)
+        val compat = runCatching { compatController(current) }.getOrNull() ?: return
         if (snapshot.canShuffle) {
             runCatching { compat.transportControls.setShuffleMode(next.shuffle) }
         }
@@ -234,12 +252,14 @@ class MediaRepository(context: Context) {
     }.getOrDefault(emptyList())
 
     private fun attachBest(controllers: List<MediaController>) {
-        val descriptors = controllers.mapIndexed { index, session ->
-            SessionDescriptor(
-                index = index,
-                stateRank = MediaSessionPicker.rankOf(session.playbackState?.state ?: -1),
-                hasTitle = !session.titleText().isNullOrBlank(),
-            )
+        val descriptors = controllers.mapIndexedNotNull { index, session ->
+            runCatching {
+                SessionDescriptor(
+                    index = index,
+                    stateRank = MediaSessionPicker.rankOf(session.playbackState?.state ?: -1),
+                    hasTitle = !session.titleText().isNullOrBlank(),
+                )
+            }.getOrNull()
         }
         val bestIndex = MediaSessionPicker.pickBest(descriptors)
         val best = bestIndex?.let { controllers.getOrNull(it) }
@@ -265,6 +285,10 @@ class MediaRepository(context: Context) {
     }
 
     private fun publish() {
+        runCatching { publishInternal() }.onFailure { _state.value = null }
+    }
+
+    private fun publishInternal() {
         val current = controller
         if (current == null) {
             _state.value = null

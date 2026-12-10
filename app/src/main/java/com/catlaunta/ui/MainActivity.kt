@@ -81,13 +81,15 @@ class MainActivity : ComponentActivity() {
     private fun registerPackageReceiver() {
         if (receiverRegistered) return
         val filter = PackageChangedReceiver.intentFilter()
-        ContextCompat.registerReceiver(
-            this,
-            packageReceiver,
-            filter,
-            ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
-        receiverRegistered = true
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                packageReceiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            receiverRegistered = true
+        }
     }
 
     private fun unregisterPackageReceiver() {

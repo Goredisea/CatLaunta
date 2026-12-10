@@ -113,7 +113,10 @@ fun ThemeEditorScreen(
     val scope = rememberCoroutineScope()
     val fontRepository = remember(context) { FontRepository(context) }
 
-    LaunchedEffect(Unit) { draft = viewModel.initialSettings() }
+    LaunchedEffect(Unit) {
+        draft = runCatching { viewModel.initialSettings() }
+            .getOrDefault(LauncherSettings())
+    }
     BackHandler { onClose() }
 
     val updateDraft: ((LauncherSettings) -> LauncherSettings) -> Unit = { transform ->

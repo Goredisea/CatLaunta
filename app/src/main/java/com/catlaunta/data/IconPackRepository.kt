@@ -31,7 +31,8 @@ class IconPackRepository(context: Context) {
         THEME_ACTIONS.forEach { action ->
             val intent = Intent(action).addCategory(Intent.CATEGORY_DEFAULT)
             @Suppress("DEPRECATION")
-            packageManager.queryIntentActivities(intent, 0).forEach { info ->
+            runCatching { packageManager.queryIntentActivities(intent, 0) }
+                .getOrDefault(emptyList()).forEach { info ->
                 val packageName = info.activityInfo?.packageName ?: return@forEach
                 if (packageName == appContext.packageName || packageName in found) {
                     return@forEach
@@ -122,7 +123,8 @@ class IconPackRepository(context: Context) {
                         if (count >= MAX_ENTRIES) break
                     }
                 }
-                event = parser.next()
+                event = runCatching { parser.next() }.getOrNull()
+                    ?: break
             }
             drawables
         }
@@ -161,9 +163,11 @@ class IconPackRepository(context: Context) {
         fun drawable(packageName: String, drawableName: String): Drawable? {
             val id = synchronized(resourceIds) {
                 resourceIds.getOrPut(drawableName) {
-                    resources.getIdentifier(drawableName, "drawable", packageName)
-                        .takeIf { it != 0 }
-                        ?: resources.getIdentifier(drawableName, "mipmap", packageName)
+                    runCatching {
+                        resources.getIdentifier(drawableName, "drawable", packageName)
+                            .takeIf { it != 0 }
+                            ?: resources.getIdentifier(drawableName, "mipmap", packageName)
+                    }.getOrDefault(0)
                 }
             }
             if (id == 0) return null
