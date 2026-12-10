@@ -1,1 +1,1 @@
-# CatLaunta: no custom ProGuard rules yet (release minification is disabled in Paso 1).
+# Keep default rules; the launcher does not use reflection.

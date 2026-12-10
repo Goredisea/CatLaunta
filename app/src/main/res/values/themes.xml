@@ -1,21 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Paso 1 base theme: show the system wallpaper behind a transparent window.
-         Compose must not paint an opaque background on top of this. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Transparent window so the system wallpaper is the launcher background.
+         Compose paints only the dimming gradients on top. -->
     <style name="Theme.CatLaunta" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowShowWallpaper">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:colorBackgroundCacheHint">@null</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="27">shortEdges</item>
     </style>
 
-    <!-- Fase 3 Paso 8: SettingsActivity has no wallpaper behind it; solid dark. -->
     <style name="Theme.CatLaunta.Settings" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowShowWallpaper">false</item>
         <item name="android:windowBackground">@color/settings_background</item>
         <item name="android:colorBackgroundCacheHint">@null</item>
         <item name="android:statusBarColor">@color/settings_background</item>
         <item name="android:navigationBarColor">@color/settings_background</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

@@ -1,18 +1,26 @@
 package com.catlaunta.model
 
-import android.graphics.drawable.Drawable
+import androidx.compose.ui.graphics.ImageBitmap
 
-/**
- * A launchable app as reported by PackageManager.
- *
- * [category] is provisional in Paso 1 (always [Category.OTHER]); it is resolved in
- * Paso 2. [icon] is kept as a [Drawable] per the spec; the Compose layer converts
- * it to a bitmap for display (see ui/components/AppIcon).
- */
+/** A launchable app as resolved from PackageManager. */
 data class AppInfo(
     val label: String,
-    val icon: Drawable,
     val packageName: String,
     val activityName: String,
-    val category: Category = Category.OTHER,
-)
+    val icon: ImageBitmap,
+) {
+    val key: String get() = "$packageName/$activityName"
+
+    /** First letter used for the alphabetical sections. */
+    val section: String
+        get() = label.firstOrNull()?.uppercaseChar()
+            ?.takeIf { it in 'A'..'Z' }
+            ?.toString()
+            ?: "#"
+
+    fun matches(query: String): Boolean {
+        if (query.isBlank()) return true
+        return label.contains(query, ignoreCase = true) ||
+            packageName.contains(query, ignoreCase = true)
+    }
+}

@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Package visibility (API 30+): we only need to see launcher apps. -->
+    <!-- Package visibility (API 30+): list every launchable app. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
         </intent>
     </queries>
 
@@ -21,7 +25,8 @@
             android:name=".ui.MainActivity"
             android:clearTaskOnLaunch="true"
             android:exported="true"
-            android:launchMode="singleTask">
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -30,8 +35,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Fase 3 Paso 8: launchable settings entry (NOT home). This is the
-             "CatLaunta" app that appears in other launchers' app drawers. -->
+        <!-- Visible in other launchers so settings stay reachable. -->
         <activity
             android:name=".ui.SettingsActivity"
             android:exported="true"
@@ -43,17 +47,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- Paso 6: enables MediaSessionManager.getActiveSessions() for this app. -->
-        <service
-            android:name=".data.MusicNotificationListenerService"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
     </application>
 
 </manifest>

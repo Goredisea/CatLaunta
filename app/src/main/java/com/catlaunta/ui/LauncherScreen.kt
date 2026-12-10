@@ -1,258 +1,260 @@
 package com.catlaunta.ui
 
 import android.app.Activity
-import android.appwidget.AppWidgetHost
-import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.catlaunta.model.LauncherDestination
-import com.catlaunta.model.LauncherOverlay
-import com.catlaunta.ui.components.HomeMenu
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import com.catlaunta.model.AppInfo
+import com.catlaunta.model.LauncherSettings
+import com.catlaunta.ui.components.AppActionSheet
+import com.catlaunta.ui.components.HomeMenuSheet
+import com.catlaunta.ui.theme.LocalLauncherPalette
 
 /**
- * Root launcher screen: home, full app list, edit mode and widget picker.
- * Navigation lives in the ViewModel (Fase 3 Paso 8): destinations
- * Home/Drawer/Search plus an overlay stack (HomeMenu, EditFavorites,
- * WidgetPicker). Back is always handled here and applied by the ViewModel.
- *
- * - Swipe left on home opens the drawer (replaced by edge slide in Paso 9).
- * - Long-press on home opens the home menu.
- * - Widget bind/configure flow (Paso 7): allocate id -> bindAppWidgetIdIfAllowed
- *   -> if false, ACTION_APPWIDGET_BIND -> provider configure activity if any
- *   -> only then persist the id. Failed/cancelled binds delete the allocated id.
- *   BIND_APPWIDGET permission is never requested (not grantable to normal apps).
+ * Root of the launcher. Home, search, favorites editor and the two bottom
+ * sheets all live here; the ViewModel owns persistence and the app list.
  */
 @Composable
-fun LauncherScreen(
-    viewModel: LauncherViewModel,
-    widgetHost: AppWidgetHost,
-) {
+fun LauncherScreen(viewModel: LauncherViewModel) {
     val context = LocalContext.current
-    val apps by viewModel.apps.collectAsStateWithLifecycle()
-    val favouriteApps by viewModel.favouriteApps.collectAsStateWithLifecycle()
-    val musicState by viewModel.musicState.collectAsStateWithLifecycle()
-    val widgetIds by viewModel.widgetIds.collectAsStateWithLifecycle()
-    val navigation by viewModel.navigation.collectAsStateWithLifecycle()
-    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val view = LocalView.current
+    val palette = LocalLauncherPalette.current
 
-    val showAllApps = navigation.destination is LauncherDestination.Drawer
-    val editHomeVisible = LauncherOverlay.EDIT_FAVORITES in navigation.overlays
-    val showWidgetPicker = navigation.topOverlay == LauncherOverlay.WIDGET_PICKER
-    val showHomeMenu = navigation.topOverlay == LauncherOverlay.HOME_MENU
+    val apps by viewModel.apps.collectAsState()
+    val favoriteApps by viewModel.favoriteApps.collectAsState()
+    val favoriteNames by viewModel.favoritePackageNames.collectAsState()
+    val hiddenNames by viewModel.hiddenPackageNames.collectAsState()
+    val settings by viewModel.settings.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
+    val homeResetTick by viewModel.homeResetTick.collectAsState()
 
-    var pendingWidgetId by remember { mutableStateOf<Int?>(null) }
-    var pendingWidgetProvider by remember { mutableStateOf<AppWidgetProviderInfo?>(null) }
+    val visibleApps = remember(apps, hiddenNames) {
+        apps.filterNot { it.packageName in hiddenNames }
+    }
 
-    val widgetManager = remember(context) { AppWidgetManager.getInstance(context) }
-    val widgetProviders = remember(showWidgetPicker) {
-        if (showWidgetPicker) {
-            widgetManager.installedProviders.sortedBy { it.loadLabel(context.packageManager) }
+    var searchOpen by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var favoritesEditorOpen by remember { mutableStateOf(false) }
+    var actionApp by remember { mutableStateOf<AppInfo?>(null) }
+
+    LaunchedEffect(homeResetTick) {
+        if (homeResetTick > 0) {
+            searchOpen = false
+            menuOpen = false
+            favoritesEditorOpen = false
+            actionApp = null
+        }
+    }
+
+    val activity = remember(context) { context.findActivity() }
+    SideEffect {
+        activity?.window?.let { window ->
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = settings.lightTheme
+            controller.isAppearanceLightNavigationBars = settings.lightTheme
+        }
+    }
+
+    fun launchApp(app: AppInfo) {
+        searchOpen = false
+        actionApp = null
+        val intent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            component = ComponentName(app.packageName, app.activityName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        }
+        runCatching { context.startActivity(intent) }.onFailure {
+            Toast.makeText(context, app.label, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun openAppInfo(app: AppInfo) {
+        actionApp = null
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:${app.packageName}"),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+
+    fun uninstallApp(app: AppInfo) {
+        actionApp = null
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+
+    fun openWallpaper() {
+        menuOpen = false
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_SET_WALLPAPER)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure {
+            Toast.makeText(context, "No wallpaper app found", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun openSettings() {
+        menuOpen = false
+        context.startActivity(Intent(context, SettingsActivity::class.java))
+    }
+
+    BackHandler(enabled = searchOpen || favoritesEditorOpen) {
+        when {
+            searchOpen -> searchOpen = false
+            favoritesEditorOpen -> favoritesEditorOpen = false
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        ScrimBackground(settings)
+
+        if (favoritesEditorOpen) {
+            FavoritesEditorScreen(
+                apps = visibleApps,
+                favoriteApps = favoriteApps,
+                onClose = { favoritesEditorOpen = false },
+                onToggleFavorite = { app -> viewModel.toggleFavorite(app.packageName) },
+                onMove = { app, direction -> viewModel.moveFavorite(app.packageName, direction) },
+            )
         } else {
-            emptyList()
+            HomeScreen(
+                apps = visibleApps,
+                favoriteApps = favoriteApps,
+                settings = settings,
+                isLoading = isLoading,
+                onLaunch = ::launchApp,
+                onLongPress = { app -> actionApp = app },
+                onOpenSearch = { searchOpen = true },
+                onOpenMenu = { menuOpen = true },
+            )
+        }
+
+        if (searchOpen) {
+            SearchOverlay(
+                apps = visibleApps,
+                favoriteApps = favoriteApps,
+                monochromeIcons = settings.monochromeIcons,
+                onClose = { searchOpen = false },
+                onLaunch = ::launchApp,
+                onLongPress = { app ->
+                    searchOpen = false
+                    actionApp = app
+                },
+            )
+        }
+
+        val sheetApp = actionApp
+        if (sheetApp != null) {
+            AppActionSheet(
+                app = sheetApp,
+                isFavorite = sheetApp.packageName in favoriteNames,
+                onDismiss = { actionApp = null },
+                onOpen = { launchApp(sheetApp) },
+                onToggleFavorite = { viewModel.toggleFavorite(sheetApp.packageName) },
+                onAppInfo = { openAppInfo(sheetApp) },
+                onUninstall = { uninstallApp(sheetApp) },
+                onHide = {
+                    viewModel.hideApp(sheetApp.packageName)
+                    actionApp = null
+                },
+            )
+        }
+
+        if (menuOpen) {
+            HomeMenuSheet(
+                onDismiss = { menuOpen = false },
+                onSearch = {
+                    menuOpen = false
+                    searchOpen = true
+                },
+                onFavorites = {
+                    menuOpen = false
+                    favoritesEditorOpen = true
+                },
+                onWallpaper = ::openWallpaper,
+                onSettings = ::openSettings,
+            )
         }
     }
+}
 
-    val configureLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        val widgetId = pendingWidgetId
-        if (result.resultCode == Activity.RESULT_OK && widgetId != null) {
-            viewModel.addWidgetId(widgetId)
-        } else if (widgetId != null) {
-            widgetHost.deleteAppWidgetId(widgetId)
-        }
-        pendingWidgetId = null
-        pendingWidgetProvider = null
+/**
+ * The wallpaper stays visible: a soft full-screen tint plus a stronger gradient
+ * behind the clock and above the navigation bar keeps text readable on any
+ * wallpaper. The dim slider scales both.
+ */
+@Composable
+private fun ScrimBackground(settings: LauncherSettings) {
+    val palette = LocalLauncherPalette.current
+    val dim = settings.dim.coerceIn(0f, 1f)
+    val base = if (palette.isLight) {
+        0.32f + dim * 0.28f
+    } else {
+        0.08f + dim * 0.16f
+    }
+    val top = if (palette.isLight) {
+        (0.38f + dim * 0.42f).coerceAtMost(0.9f)
+    } else {
+        (0.12f + dim * 0.58f).coerceAtMost(0.86f)
+    }
+    val bottom = if (palette.isLight) {
+        (0.16f + dim * 0.24f).coerceAtMost(0.42f)
+    } else {
+        (0.04f + dim * 0.22f).coerceAtMost(0.4f)
     }
 
-    val bindLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        val widgetId = pendingWidgetId
-        if (result.resultCode == Activity.RESULT_OK && widgetId != null) {
-            val configure = pendingWidgetProvider?.configure
-            if (configure != null) {
-                val configureIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
-                    .setComponent(configure)
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
-                runCatching { configureLauncher.launch(configureIntent) }
-                    .onFailure {
-                        widgetHost.deleteAppWidgetId(widgetId)
-                        pendingWidgetId = null
-                        pendingWidgetProvider = null
-                    }
-            } else {
-                viewModel.addWidgetId(widgetId)
-                pendingWidgetId = null
-                pendingWidgetProvider = null
-            }
-        } else if (widgetId != null) {
-            widgetHost.deleteAppWidgetId(widgetId)
-            pendingWidgetId = null
-            pendingWidgetProvider = null
-        }
-    }
-
-    fun startWidgetBind(providerInfo: AppWidgetProviderInfo) {
-        val widgetId = widgetHost.allocateAppWidgetId()
-        pendingWidgetId = widgetId
-        pendingWidgetProvider = providerInfo
-
-        val allowed = widgetManager.bindAppWidgetIdIfAllowed(widgetId, providerInfo.provider)
-        if (allowed) {
-            val configure = providerInfo.configure
-            if (configure != null) {
-                val configureIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
-                    .setComponent(configure)
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
-                runCatching { configureLauncher.launch(configureIntent) }
-                    .onFailure {
-                        widgetHost.deleteAppWidgetId(widgetId)
-                        pendingWidgetId = null
-                        pendingWidgetProvider = null
-                    }
-            } else {
-                viewModel.addWidgetId(widgetId)
-                pendingWidgetId = null
-                pendingWidgetProvider = null
-            }
-        } else {
-            val bindIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, providerInfo.provider)
-            runCatching { bindLauncher.launch(bindIntent) }
-                .onFailure {
-                    widgetHost.deleteAppWidgetId(widgetId)
-                    pendingWidgetId = null
-                    pendingWidgetProvider = null
-                }
-        }
-    }
-
-    // Always enabled: on Home, Back is a no-op (a launcher does not exit);
-    // otherwise the pure NavigationState.back() rules apply.
-    BackHandler(enabled = true) {
-        viewModel.handleBack()
-    }
-
+    Box(Modifier.fillMaxSize().background(palette.scrim.copy(alpha = base)))
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(navigation.destination, navigation.overlays) {
-                if (navigation.destination is LauncherDestination.Home &&
-                    navigation.overlays.isEmpty()
-                ) {
-                    var totalDragX = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { totalDragX = 0f },
-                        onHorizontalDrag = { change, dragAmount ->
-                            totalDragX += dragAmount
-                            change.consume()
-                        },
-                        onDragEnd = {
-                            // Paso 8 keeps the Paso 3 swipe; edge slide replaces it in Paso 9.
-                            if (totalDragX < -120f) {
-                                viewModel.openDrawer()
-                            }
-                            totalDragX = 0f
-                        },
-                        onDragCancel = { totalDragX = 0f },
-                    )
-                }
-            },
-    ) {
-        when {
-            editHomeVisible -> EditHomeScreen(
-                favouriteApps = favouriteApps,
-                allApps = apps,
-                maxFavorites = settings.maxFavorites,
-                widgetIds = widgetIds,
-                onToggleFavourite = { app -> viewModel.toggleFavourite(app.packageName) },
-                onMoveFavourite = { app, direction ->
-                    viewModel.moveFavourite(app.packageName, direction)
-                },
-                onRemoveWidget = { widgetId ->
-                    widgetHost.deleteAppWidgetId(widgetId)
-                    viewModel.removeWidgetId(widgetId)
-                },
-                onAddWidget = { viewModel.openWidgetPicker() },
-                onNotificationAccess = {
-                    runCatching {
-                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    }
-                },
-                onDone = { viewModel.dismissTopOverlay() },
-            )
+            .background(
+                Brush.verticalGradient(
+                    0f to palette.scrim.copy(alpha = top),
+                    0.24f to palette.scrim.copy(alpha = top * 0.32f),
+                    0.5f to Color.Transparent,
+                    0.82f to Color.Transparent,
+                    1f to palette.scrim.copy(alpha = bottom),
+                ),
+            ),
+    )
+}
 
-            showAllApps -> AppListScreen(
-                apps = apps,
-                onAppClick = { app -> launchApp(context, app) },
-                onCategorySelected = { app, category ->
-                    viewModel.setCategoryOverride(app, category)
-                },
-            )
-
-            else -> HomeScreen(
-                favouriteApps = favouriteApps,
-                maxFavorites = settings.maxFavorites,
-                musicState = musicState,
-                onPlayPause = viewModel::playPauseMusic,
-                onSkipToPrevious = viewModel::skipMusicToPrevious,
-                onSkipToNext = viewModel::skipMusicToNext,
-                onToggleShuffle = viewModel::toggleMusicShuffle,
-                onCycleRepeat = viewModel::cycleMusicRepeat,
-                widgetIds = widgetIds,
-                widgetHost = widgetHost,
-                onFavouriteClick = { app -> launchApp(context, app) },
-                onLongPressHome = { viewModel.openHomeMenu() },
-            )
-        }
-
-        if (showHomeMenu) {
-            HomeMenu(
-                onEditFavourites = { viewModel.openEditFavoritesFromMenu() },
-                onWidgets = { viewModel.openWidgetPickerFromMenu() },
-                onWallpaper = {
-                    viewModel.dismissTopOverlay()
-                    runCatching {
-                        context.startActivity(DefaultLauncher.createWallpaperChooserIntent(context))
-                    }
-                },
-                onSettings = {
-                    viewModel.dismissTopOverlay()
-                    runCatching {
-                        context.startActivity(Intent(context, SettingsActivity::class.java))
-                    }
-                },
-                onDismiss = { viewModel.dismissTopOverlay() },
-            )
-        }
-
-        if (showWidgetPicker) {
-            WidgetPicker(
-                providers = widgetProviders,
-                onPick = { provider ->
-                    viewModel.dismissTopOverlay()
-                    startWidgetBind(provider)
-                },
-                onDismiss = { viewModel.dismissTopOverlay() },
-            )
-        }
+private fun Context.findActivity(): Activity? {
+    var current: Context = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
     }
+    return current as? Activity
 }

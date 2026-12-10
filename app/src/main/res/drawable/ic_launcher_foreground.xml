@@ -1,49 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fase 3 Paso 8: cat face outline in cream (stroke, no fill) on the dark
-     launcher background. Also used as the API 33+ monochrome layer. -->
+<!-- Three staggered list bars with a dot: a compact "wave list" mark. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Ears + head outline -->
     <path
-        android:pathData="M34,26 L41,42 C47,36 61,36 67,42 L74,26 C80,38 82,48 82,59 C82,77 70,89 54,89 C38,89 26,77 26,59 C26,48 28,38 34,26 Z"
-        android:strokeWidth="5"
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#EFE5C3"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <!-- Inner ears -->
-    <path
-        android:pathData="M39,34 L42,43 M69,34 L66,43"
-        android:strokeWidth="3.5"
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#EFE5C3"
+        android:pathData="M30,38 L64,38"
+        android:strokeColor="#F4F6F8"
+        android:strokeWidth="7"
         android:strokeLineCap="round" />
-    <!-- Eyes -->
     <path
-        android:pathData="M43,61 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0"
-        android:strokeWidth="3.5"
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#EFE5C3" />
-    <path
-        android:pathData="M65,61 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0"
-        android:strokeWidth="3.5"
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#EFE5C3" />
-    <!-- Nose and mouth -->
-    <path
-        android:pathData="M50,71 L58,71 M54,71 L54,77 M47,81 C50,84 58,84 61,81"
-        android:strokeWidth="3.5"
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#EFE5C3"
+        android:pathData="M30,54 L78,54"
+        android:strokeColor="#F4F6F8"
+        android:strokeWidth="7"
         android:strokeLineCap="round" />
-    <!-- Whiskers -->
     <path
-        android:pathData="M28,66 L40,69 M28,76 L40,74 M80,66 L68,69 M80,76 L68,74"
-        android:strokeWidth="3"
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#EFE5C3"
+        android:pathData="M30,70 L56,70"
+        android:strokeColor="#F4F6F8"
+        android:strokeWidth="7"
         android:strokeLineCap="round" />
+    <path
+        android:pathData="M72,70 m-5,0 a5,5 0,1 1,10 0 a5,5 0,1 1,-10 0"
+        android:fillColor="#7BC8FF" />
 </vector>
