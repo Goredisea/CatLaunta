@@ -29,6 +29,21 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Fase 3 Paso 8: launchable settings entry (NOT home). This is the
+             "CatLaunta" app that appears in other launchers' app drawers. -->
+        <activity
+            android:name=".ui.SettingsActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.CatLaunta.Settings">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <!-- Paso 6: enables MediaSessionManager.getActiveSessions() for this app. -->
         <service
             android:name=".data.MusicNotificationListenerService"

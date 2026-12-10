@@ -11,8 +11,8 @@ import androidx.activity.compose.setContent
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.catlaunta.data.AppRepository
-import com.catlaunta.data.CatLauntaPreferences
 import com.catlaunta.data.MusicRepository
+import com.catlaunta.data.SettingsRepository
 import com.catlaunta.data.PackageChangedReceiver
 import com.catlaunta.ui.theme.CatLauntaTheme
 import kotlinx.coroutines.launch
@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val preferences = CatLauntaPreferences(applicationContext)
+        val preferences = SettingsRepository(applicationContext)
         val repository = AppRepository(
             context = applicationContext,
             categoryOverridesProvider = { preferences.currentCategoryOverrides() },
@@ -65,6 +65,20 @@ class MainActivity : ComponentActivity() {
                 // No opaque background here: the system wallpaper shows through.
                 LauncherScreen(viewModel, widgetHost)
             }
+        }
+    }
+
+    /**
+     * Fase 3 Paso 8: singleTask means pressing Home while CatLaunta is running
+     * redelivers here instead of recreating. A HOME intent closes everything
+     * (drawer/search/overlays) and returns to Home.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == Intent.ACTION_MAIN &&
+            intent.categories?.contains(Intent.CATEGORY_HOME) == true
+        ) {
+            viewModel.resetToHome()
         }
     }
 

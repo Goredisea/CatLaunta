@@ -4,11 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.catlaunta.data.AppRepository
-import com.catlaunta.data.CatLauntaPreferences
 import com.catlaunta.data.MusicRepository
+import com.catlaunta.data.SettingsRepository
 import com.catlaunta.model.AppInfo
 import com.catlaunta.model.Category
+import com.catlaunta.model.LauncherOverlay
+import com.catlaunta.model.LauncherSettings
 import com.catlaunta.model.MusicState
+import com.catlaunta.model.NavigationState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,15 +21,24 @@ import kotlinx.coroutines.launch
 
 /**
  * Single ViewModel for the launcher (manual instantiation in MainActivity, no
- * DI framework). Exposes the app list, favourites, music widget state and
- * widget ids as StateFlows; every write goes to DataStore via
- * [CatLauntaPreferences] and every app reload re-reads overrides there.
+ * DI framework). Exposes navigation state (Fase 3 Paso 8), launcher settings,
+ * the app list, favourites, music widget state and widget ids as StateFlows;
+ * every write goes to DataStore via [SettingsRepository] and every app reload
+ * re-reads overrides there.
  */
 class LauncherViewModel(
     private val repository: AppRepository,
-    private val preferences: CatLauntaPreferences,
+    private val preferences: SettingsRepository,
     private val musicRepository: MusicRepository,
 ) : ViewModel() {
+
+    private val _navigation = MutableStateFlow(NavigationState())
+    /** Home / Drawer / Search destination plus the overlay stack above it. */
+    val navigation: StateFlow<NavigationState> = _navigation.asStateFlow()
+
+    private val _settings = MutableStateFlow(LauncherSettings())
+    /** Persistent launcher settings; Paso 8 wires only maxFavorites to the UI. */
+    val settings: StateFlow<LauncherSettings> = _settings.asStateFlow()
 
     private val _apps = MutableStateFlow<List<AppInfo>>(emptyList())
     /** Every launchable app, sorted by label. Empty also means "still loading". */
@@ -50,6 +62,9 @@ class LauncherViewModel(
         reload()
 
         viewModelScope.launch {
+            preferences.settingsFlow.collect { _settings.value = it }
+        }
+        viewModelScope.launch {
             preferences.favouritePackageNamesFlow.collect { _favouritePackageNames.value = it }
         }
         viewModelScope.launch {
@@ -62,6 +77,49 @@ class LauncherViewModel(
         viewModelScope.launch {
             preferences.widgetIdsFlow.collect { _widgetIds.value = it }
         }
+    }
+
+    // ---- Navigation (Fase 3 Paso 8): pure transitions live in NavigationState ----
+
+    fun openDrawer(category: Category? = null) {
+        _navigation.value = _navigation.value.openDrawer(category)
+    }
+
+    fun openHomeMenu() {
+        _navigation.value = _navigation.value.pushOverlay(LauncherOverlay.HOME_MENU)
+    }
+
+    /** From the home menu: menu closes, favourites editor opens above Home. */
+    fun openEditFavoritesFromMenu() {
+        _navigation.value = _navigation.value
+            .closeTopOverlay()
+            .pushOverlay(LauncherOverlay.EDIT_FAVORITES)
+    }
+
+    /** From the home menu: menu closes, widget picker opens above Home. */
+    fun openWidgetPickerFromMenu() {
+        _navigation.value = _navigation.value
+            .closeTopOverlay()
+            .pushOverlay(LauncherOverlay.WIDGET_PICKER)
+    }
+
+    /** From the favourites editor: picker stacks above the editor. */
+    fun openWidgetPicker() {
+        _navigation.value = _navigation.value.pushOverlay(LauncherOverlay.WIDGET_PICKER)
+    }
+
+    fun dismissTopOverlay() {
+        _navigation.value = _navigation.value.closeTopOverlay()
+    }
+
+    /** System Back: pure NavigationState.back() rules, consumed always. */
+    fun handleBack() {
+        _navigation.value = _navigation.value.back()
+    }
+
+    /** System Home press while CatLaunta is running: close everything to Home. */
+    fun resetToHome() {
+        _navigation.value = _navigation.value.goHome()
     }
 
     /** Called when a package is added/removed/changed (dynamic receiver). */
@@ -97,7 +155,9 @@ class LauncherViewModel(
         val updated = if (packageName in current) {
             current - packageName
         } else {
-            if (current.size >= CatLauntaPreferences.MAX_FAVOURITES) return
+            // Adding is capped by the setting; lowering the cap never deletes
+            // stored favourites, the home just shows the first N (Paso 8).
+            if (current.size >= _settings.value.maxFavorites) return
             current + packageName
         }
         viewModelScope.launch { preferences.setFavouritePackageNames(updated) }
@@ -144,7 +204,7 @@ class LauncherViewModel(
 
 class LauncherViewModelFactory(
     private val repository: AppRepository,
-    private val preferences: CatLauntaPreferences,
+    private val preferences: SettingsRepository,
     private val musicRepository: MusicRepository,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")

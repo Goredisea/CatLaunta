@@ -34,6 +34,9 @@ class AppRepository(
         val overrides = runCatching { categoryOverridesProvider() }.getOrDefault(emptyMap())
 
         resolveInfos
+            // Fase 3 Paso 8: never list CatLaunta itself (SettingsActivity is
+            // LAUNCHER and would otherwise show up in drawer/search/favourites).
+            .filter { it.activityInfo?.packageName != appContext.packageName }
             .mapNotNull { resolveInfo ->
                 val activityInfo = resolveInfo.activityInfo ?: return@mapNotNull null
                 val packageName = activityInfo.packageName

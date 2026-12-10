@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#EFE5C3</color>
+    <!-- Fase 3 Paso 8: dark launcher background; SettingsActivity solid dark. -->
+    <color name="ic_launcher_background">#0D0D0D</color>
+    <color name="settings_background">#0D0D0D</color>
 </resources>

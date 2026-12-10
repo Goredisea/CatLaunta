@@ -32,17 +32,19 @@ import com.catlaunta.ui.theme.CatCream
 import com.catlaunta.ui.theme.CatPixelFontFamily
 
 /**
- * Home screen (Paso 3 + 4 + 6 + 7): pixel clock on top, music widget below it
- * (hidden without an active session), third-party widgets, then the short
- * left-aligned favourites list (max 8).
+ * Home screen (Paso 3 + 4 + 6 + 7, Fase 3 Paso 8): pixel clock on top, music
+ * widget below it (hidden without an active session), third-party widgets,
+ * then the short left-aligned favourites list. Only the first [maxFavorites]
+ * stored favourites are shown; lowering the cap never deletes stored ones.
  *
- * Long-press anywhere on the home background enters favourites/widgets edit
- * mode. Stateless: everything arrives as parameters and callbacks.
+ * Long-press anywhere on the home background opens the home menu (callback).
+ * Stateless: everything arrives as parameters and callbacks.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     favouriteApps: List<AppInfo>,
+    maxFavorites: Int,
     musicState: MusicState,
     onPlayPause: () -> Unit,
     onSkipToPrevious: () -> Unit,
@@ -100,7 +102,7 @@ fun HomeScreen(
             )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                favouriteApps.take(8).forEach { app ->
+                favouriteApps.take(maxFavorites).forEach { app ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

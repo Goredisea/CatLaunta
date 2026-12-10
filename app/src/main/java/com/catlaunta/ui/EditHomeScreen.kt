@@ -23,7 +23,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.catlaunta.R
-import com.catlaunta.data.CatLauntaPreferences
 import com.catlaunta.model.AppInfo
 import com.catlaunta.ui.components.AppIcon
 import com.catlaunta.ui.theme.CatCream
@@ -54,6 +53,7 @@ private val SmallStyle = TextStyle(
 fun EditHomeScreen(
     favouriteApps: List<AppInfo>,
     allApps: List<AppInfo>,
+    maxFavorites: Int,
     widgetIds: List<Int>,
     onToggleFavourite: (AppInfo) -> Unit,
     onMoveFavourite: (app: AppInfo, direction: Int) -> Unit,
@@ -64,7 +64,7 @@ fun EditHomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val favouritePackages = favouriteApps.map { it.packageName }.toSet()
-    val favouritesFull = favouriteApps.size >= CatLauntaPreferences.MAX_FAVOURITES
+    val favouritesFull = favouriteApps.size >= maxFavorites
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -107,7 +107,7 @@ fun EditHomeScreen(
         if (favouritesFull) {
             item(key = "favourites-max") {
                 BasicText(
-                    text = stringResource(R.string.favourites_max),
+                    text = stringResource(R.string.favourites_max, maxFavorites),
                     style = SmallStyle,
                     modifier = Modifier.alpha(0.65f),
                 )
