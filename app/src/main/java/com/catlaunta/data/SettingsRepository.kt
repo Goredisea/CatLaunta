@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.catlaunta.model.AppFolder
 import com.catlaunta.model.ClockStyle
 import com.catlaunta.model.FontPreset
 import com.catlaunta.model.IconStyleMode
@@ -54,6 +55,19 @@ class SettingsRepository(context: Context) {
         }
         .map { it[HIDDEN_APPS_KEY] ?: emptySet() }
 
+    val appFoldersFlow: Flow<List<AppFolder>> = store.data
+        .catch { error ->
+            if (error is IOException) emit(emptyPreferences()) else throw error
+        }
+        .map { FolderCodec.decodeFolders(it[APP_FOLDERS_KEY]) }
+
+    /** Custom display names per package, keyed by package name. */
+    val appAliasesFlow: Flow<Map<String, String>> = store.data
+        .catch { error ->
+            if (error is IOException) emit(emptyPreferences()) else throw error
+        }
+        .map { FolderCodec.decodeAliases(it[APP_ALIASES_KEY]) }
+
     suspend fun currentSettings(): LauncherSettings = settingsFlow.first()
 
     suspend fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) {
@@ -70,6 +84,18 @@ class SettingsRepository(context: Context) {
             } else {
                 preferences[FAVOURITES_KEY] = cleaned.joinToString(",")
             }
+        }
+    }
+
+    suspend fun setAppFolders(folders: List<AppFolder>) {
+        store.edit { preferences ->
+            preferences[APP_FOLDERS_KEY] = FolderCodec.encodeFolders(folders)
+        }
+    }
+
+    suspend fun setAppAliases(aliases: Map<String, String>) {
+        store.edit { preferences ->
+            preferences[APP_ALIASES_KEY] = FolderCodec.encodeAliases(aliases)
         }
     }
 
@@ -158,5 +184,7 @@ class SettingsRepository(context: Context) {
         val CUSTOM_FONT_FILE_KEY = stringPreferencesKey("customFontFileName")
         val CUSTOM_FONT_NAME_KEY = stringPreferencesKey("customFontDisplayName")
         val DIM_KEY = floatPreferencesKey("wallpaperDim")
+        val APP_FOLDERS_KEY = stringPreferencesKey("app_folders")
+        val APP_ALIASES_KEY = stringPreferencesKey("app_aliases")
     }
 }

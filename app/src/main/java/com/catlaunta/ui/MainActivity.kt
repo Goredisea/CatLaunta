@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import com.catlaunta.data.AppRepository
 import com.catlaunta.data.MediaRepository
+import com.catlaunta.data.ShortcutRepository
 import com.catlaunta.data.PackageChangedReceiver
 import com.catlaunta.data.SettingsRepository
 import com.catlaunta.ui.theme.CatLauntaTheme
@@ -42,6 +43,7 @@ class MainActivity : ComponentActivity() {
             repository,
             preferences,
             MediaRepository(applicationContext),
+            ShortcutRepository(applicationContext),
         )
         viewModel = ViewModelProvider(this, factory)[LauncherViewModel::class.java]
 

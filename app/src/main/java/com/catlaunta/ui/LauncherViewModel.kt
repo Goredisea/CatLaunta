@@ -4,11 +4,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.catlaunta.data.AppRepository
+import com.catlaunta.data.FolderLogic
 import com.catlaunta.data.IconStyle
 import com.catlaunta.data.MediaRepository
+import com.catlaunta.data.NotificationDetail
+import com.catlaunta.data.NotificationDetailStore
 import com.catlaunta.data.NotificationPreviewStore
 import com.catlaunta.data.SettingsRepository
+import com.catlaunta.data.ShortcutRepository
+import com.catlaunta.data.ShortcutUi
 import com.catlaunta.data.toIconStyle
+import com.catlaunta.model.AppFolder
 import com.catlaunta.model.AppInfo
 import com.catlaunta.model.IconPackInfo
 import com.catlaunta.model.LauncherSettings
@@ -31,6 +37,7 @@ class LauncherViewModel(
     private val repository: AppRepository,
     private val preferences: SettingsRepository,
     private val mediaRepository: MediaRepository,
+    private val shortcutRepository: ShortcutRepository,
 ) : ViewModel() {
 
     private val _settings = MutableStateFlow(LauncherSettings())
@@ -55,6 +62,13 @@ class LauncherViewModel(
     private val _hiddenPackageNames = MutableStateFlow<Set<String>>(emptySet())
     val hiddenPackageNames: StateFlow<Set<String>> = _hiddenPackageNames.asStateFlow()
 
+    private val _appFolders = MutableStateFlow<List<AppFolder>>(emptyList())
+    val appFolders: StateFlow<List<AppFolder>> = _appFolders.asStateFlow()
+
+    /** Custom display names per package (renames from the app pop-up). */
+    private val _appAliases = MutableStateFlow<Map<String, String>>(emptyMap())
+    val appAliases: StateFlow<Map<String, String>> = _appAliases.asStateFlow()
+
     private val _homeResetTick = MutableStateFlow(0)
     /** Incremented when the system Home intent asks the launcher to reset. */
     val homeResetTick: StateFlow<Int> = _homeResetTick.asStateFlow()
@@ -65,6 +79,10 @@ class LauncherViewModel(
     /** Latest notification preview per package (memory only, never persisted). */
     val notificationPreviews: StateFlow<Map<String, String>> =
         NotificationPreviewStore.previews
+
+    /** Full latest notification per package, for the app pop-up (memory only). */
+    val notificationDetails: StateFlow<Map<String, NotificationDetail>> =
+        NotificationDetailStore.details
 
     private val _notificationAccessEnabled = MutableStateFlow(false)
     val notificationAccessEnabled: StateFlow<Boolean> =
@@ -102,6 +120,12 @@ class LauncherViewModel(
         }
         viewModelScope.launch {
             preferences.hiddenPackageNamesFlow.collect { _hiddenPackageNames.value = it }
+        }
+        viewModelScope.launch {
+            preferences.appFoldersFlow.collect { _appFolders.value = it }
+        }
+        viewModelScope.launch {
+            preferences.appAliasesFlow.collect { _appAliases.value = it }
         }
         reload()
         refreshIconPacks()
@@ -198,6 +222,51 @@ class LauncherViewModel(
         }
     }
 
+    fun setAppAlias(packageName: String, alias: String?) {
+        val cleaned = alias?.trim()?.takeIf { it.isNotEmpty() }
+        val updated = if (cleaned == null) {
+            _appAliases.value - packageName
+        } else {
+            _appAliases.value + (packageName to cleaned)
+        }
+        viewModelScope.launch { preferences.setAppAliases(updated) }
+    }
+
+    fun createFolder(name: String, packageName: String? = null) {
+        val updated = FolderLogic.create(_appFolders.value, name, packageName)
+        viewModelScope.launch { preferences.setAppFolders(updated) }
+    }
+
+    fun toggleAppInFolder(folderId: String, packageName: String) {
+        val updated = FolderLogic.toggleApp(_appFolders.value, folderId, packageName)
+        viewModelScope.launch { preferences.setAppFolders(updated) }
+    }
+
+    fun removeAppFromFolder(folderId: String, packageName: String) {
+        val updated = FolderLogic.removeApp(_appFolders.value, folderId, packageName)
+        viewModelScope.launch { preferences.setAppFolders(updated) }
+    }
+
+    fun renameFolder(folderId: String, newName: String) {
+        val updated = FolderLogic.rename(_appFolders.value, folderId, newName)
+        viewModelScope.launch { preferences.setAppFolders(updated) }
+    }
+
+    fun deleteFolder(folderId: String) {
+        val updated = FolderLogic.delete(_appFolders.value, folderId)
+        viewModelScope.launch { preferences.setAppFolders(updated) }
+    }
+
+    fun dismissNotification(key: String) = NotificationDetailStore.cancel(key)
+
+    fun replyToNotification(key: String, text: String): Boolean =
+        NotificationDetailStore.reply(key, text)
+
+    suspend fun loadShortcuts(packageName: String): List<ShortcutUi> =
+        shortcutRepository.loadShortcuts(packageName)
+
+    fun startShortcut(shortcut: ShortcutUi): Boolean = shortcutRepository.start(shortcut)
+
     fun unhideApp(packageName: String) {
         viewModelScope.launch {
             preferences.setHiddenPackageNames(_hiddenPackageNames.value - packageName)
@@ -218,11 +287,12 @@ class LauncherViewModelFactory(
     private val repository: AppRepository,
     private val preferences: SettingsRepository,
     private val mediaRepository: MediaRepository,
+    private val shortcutRepository: ShortcutRepository,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(LauncherViewModel::class.java)) {
-            return LauncherViewModel(repository, preferences, mediaRepository) as T
+            return LauncherViewModel(repository, preferences, mediaRepository, shortcutRepository) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }

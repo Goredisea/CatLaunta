@@ -35,11 +35,13 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.catlaunta.R
+import com.catlaunta.model.AppFolder
 import com.catlaunta.model.AppInfo
 import com.catlaunta.model.LauncherSettings
 import com.catlaunta.model.MediaState
 import com.catlaunta.ui.components.AllAppsHeader
 import com.catlaunta.ui.components.AppRow
+import com.catlaunta.ui.components.FolderRow
 import com.catlaunta.ui.components.MediaPlayerBlock
 import com.catlaunta.ui.components.FavoritesHint
 import com.catlaunta.ui.components.LetterHeader
@@ -51,6 +53,7 @@ import kotlinx.coroutines.launch
 
 private sealed interface HomeRow {
     data class Favorite(val app: AppInfo) : HomeRow
+    data class Folder(val folderId: String) : HomeRow
     data class Section(val letter: String) : HomeRow
     data class App(val app: AppInfo) : HomeRow
     data object FavoritesHint : HomeRow
@@ -65,12 +68,15 @@ private sealed interface HomeRow {
 fun HomeScreen(
     apps: List<AppInfo>,
     favoriteApps: List<AppInfo>,
+    folders: List<AppFolder>,
     settings: LauncherSettings,
     mediaState: MediaState?,
     notificationPreviews: Map<String, String>,
     isLoading: Boolean,
     onLaunch: (AppInfo) -> Unit,
     onLongPress: (AppInfo) -> Unit,
+    onSwipeApp: (AppInfo) -> Unit,
+    onOpenFolder: (AppFolder) -> Unit,
     onOpenSearch: () -> Unit,
     onLongPressClock: () -> Unit,
     onMediaPlayPause: () -> Unit,
@@ -84,12 +90,16 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     var scrollJob by remember { mutableStateOf<Job?>(null) }
 
-    val rows = remember(apps, favoriteApps) {
+    val folderById = remember(folders) { folders.associateBy { it.id } }
+    val installedPackages = remember(apps) { apps.map { it.packageName }.toSet() }
+
+    val rows = remember(apps, favoriteApps, folders) {
         buildList {
-            if (favoriteApps.isEmpty()) {
+            if (favoriteApps.isEmpty() && folders.isEmpty()) {
                 add(HomeRow.FavoritesHint)
             } else {
                 favoriteApps.forEach { add(HomeRow.Favorite(it)) }
+                folders.forEach { add(HomeRow.Folder(it.id)) }
             }
             add(HomeRow.AllAppsHeader)
             var lastSection: String? = null
@@ -259,6 +269,7 @@ fun HomeScreen(
                 key = { index ->
                     when (val row = rows[index]) {
                         is HomeRow.Favorite -> "favorite:${row.app.key}"
+                        is HomeRow.Folder -> "folder:${row.folderId}"
                         is HomeRow.Section -> "section:${row.letter}"
                         is HomeRow.App -> "app:${row.app.key}"
                         HomeRow.FavoritesHint -> "favorites-hint"
@@ -274,8 +285,28 @@ fun HomeScreen(
                         iconSize = (38f * settings.uiScale).dp,
                         labelSize = 18.sp,
                         notificationPreview = notificationPreviews[row.app.packageName],
+                        swipeEnabled = true,
+                        onSwipeOpen = { onSwipeApp(row.app) },
                         modifier = Modifier.padding(vertical = 1.dp),
                     )
+
+                    is HomeRow.Folder -> {
+                        val folder = folderById[row.folderId]
+                        if (folder != null) {
+                            val count = folder.packageNames.count { it in installedPackages }
+                            FolderRow(
+                                folder = folder,
+                                appCount = count,
+                                onClick = { onOpenFolder(folder) },
+                                onLongClick = { onOpenFolder(folder) },
+                                iconSize = (38f * settings.uiScale).dp,
+                                labelSize = 18.sp,
+                                swipeEnabled = true,
+                                onSwipeOpen = { onOpenFolder(folder) },
+                                modifier = Modifier.padding(vertical = 1.dp),
+                            )
+                        }
+                    }
 
                     is HomeRow.App -> AppRow(
                         app = row.app,

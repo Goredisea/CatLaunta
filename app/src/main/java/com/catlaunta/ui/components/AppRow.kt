@@ -1,8 +1,11 @@
 package com.catlaunta.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,15 +21,25 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,6 +47,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.catlaunta.R
+import com.catlaunta.model.AppFolder
 import com.catlaunta.model.AppInfo
 import com.catlaunta.ui.theme.LocalLauncherShadow
 import com.catlaunta.ui.theme.LocalLauncherFonts
@@ -53,6 +68,8 @@ fun AppRow(
     iconSize: Dp = 38.dp,
     labelSize: TextUnit = 18.sp,
     notificationPreview: String? = null,
+    swipeEnabled: Boolean = false,
+    onSwipeOpen: (() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val palette = LocalLauncherPalette.current
@@ -64,8 +81,13 @@ fun AppRow(
         label = "rowPress",
     )
 
+    SwipeRightRow(
+        enabled = swipeEnabled && onSwipeOpen != null,
+        onOpen = { onSwipeOpen?.invoke() },
+        modifier = modifier,
+    ) {
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 54.dp)
             .clip(RoundedCornerShape(16.dp))
@@ -129,6 +151,141 @@ fun AppRow(
             }
         }
         trailing?.invoke(this)
+    }
+    }
+}
+
+/**
+ * Rightward drag that slides the row aside up to 72.dp; crossing 56.dp ticks
+ * the haptic motor, and releasing beyond it fires [onOpen] while the row
+ * springs back. Vertical scrolling and taps/long-presses are untouched
+ * because the drag detector only engages after horizontal slop.
+ */
+@Composable
+fun SwipeRightRow(
+    enabled: Boolean,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    if (!enabled) {
+        content()
+        return
+    }
+    val offset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val maxPx = with(density) { 72.dp.toPx() }
+    val thresholdPx = with(density) { 56.dp.toPx() }
+    var triggered by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier
+            .graphicsLayer { translationX = offset.value }
+            .pointerInput(maxPx, thresholdPx) {
+                detectHorizontalDragGestures(
+                    onDragStart = { triggered = false },
+                    onDragEnd = {
+                        val shouldOpen = offset.value >= thresholdPx
+                        scope.launch { offset.animateTo(0f, spring()) }
+                        if (shouldOpen) onOpen()
+                    },
+                    onDragCancel = { scope.launch { offset.animateTo(0f, spring()) } },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        val newValue = (offset.value + dragAmount).coerceIn(0f, maxPx)
+                        scope.launch { offset.snapTo(newValue) }
+                        if (newValue >= thresholdPx && !triggered) {
+                            triggered = true
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        } else if (newValue < thresholdPx) {
+                            triggered = false
+                        }
+                    },
+                )
+            },
+    ) {
+        content()
+    }
+}
+
+/** Folder row: same anatomy as [AppRow], folder glyph instead of app icon. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun FolderRow(
+    folder: AppFolder,
+    appCount: Int,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 38.dp,
+    labelSize: TextUnit = 18.sp,
+    swipeEnabled: Boolean = false,
+    onSwipeOpen: (() -> Unit)? = null,
+) {
+    val palette = LocalLauncherPalette.current
+    val fonts = LocalLauncherFonts.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val background by animateColorAsState(
+        targetValue = if (pressed) palette.rowPressed else Color.Transparent,
+        label = "folderPress",
+    )
+
+    SwipeRightRow(
+        enabled = swipeEnabled && onSwipeOpen != null,
+        onOpen = { onSwipeOpen?.invoke() },
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 54.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(background)
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                )
+                .padding(vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.size(iconSize),
+                contentAlignment = Alignment.Center,
+            ) {
+                FolderGlyphIcon(
+                    tint = palette.text,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            Spacer(Modifier.width(20.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = folder.name,
+                    color = palette.text,
+                    fontFamily = fonts.body,
+                    fontSize = labelSize,
+                    lineHeight = labelSize * 1.25f,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(shadow = LocalLauncherShadow.current),
+                )
+                Text(
+                    text = stringResource(R.string.folder_apps_count, appCount),
+                    color = palette.text.copy(alpha = 0.75f),
+                    fontFamily = fonts.body,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    maxLines = 1,
+                    style = TextStyle(shadow = LocalLauncherShadow.current),
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
     }
 }
 

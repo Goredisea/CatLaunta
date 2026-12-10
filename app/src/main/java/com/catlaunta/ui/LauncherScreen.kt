@@ -26,7 +26,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.catlaunta.model.AppInfo
 import com.catlaunta.model.LauncherSettings
-import com.catlaunta.ui.components.AppActionSheet
+import com.catlaunta.ui.components.AppPopupOverlay
+import com.catlaunta.ui.components.PopupTarget
+import com.catlaunta.data.ShortcutUi
 import com.catlaunta.ui.components.WidgetMenuSheet
 import com.catlaunta.ui.theme.LocalLauncherPalette
 
@@ -47,6 +49,9 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     val homeResetTick by viewModel.homeResetTick.collectAsState()
     val mediaState by viewModel.mediaState.collectAsState()
     val notificationPreviews by viewModel.notificationPreviews.collectAsState()
+    val notificationDetails by viewModel.notificationDetails.collectAsState()
+    val folders by viewModel.appFolders.collectAsState()
+    val aliases by viewModel.appAliases.collectAsState()
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -60,8 +65,12 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val visibleApps = remember(apps, hiddenNames) {
-        apps.filterNot { it.packageName in hiddenNames }
+    // Renamed apps show their alias everywhere (Home, search, editors).
+    val displayApps = remember(apps, aliases) {
+        apps.map { app -> aliases[app.packageName]?.let { app.copy(label = it) } ?: app }
+    }
+    val visibleApps = remember(displayApps, hiddenNames) {
+        displayApps.filterNot { it.packageName in hiddenNames }
     }
 
     var searchOpen by remember { mutableStateOf(false) }
@@ -69,7 +78,8 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     var favoritesEditorOpen by remember { mutableStateOf(false) }
     var themeEditorOpen by remember { mutableStateOf(false) }
     var themeEditorTab by remember { mutableStateOf(EditorTab.CLOCK) }
-    var actionApp by remember { mutableStateOf<AppInfo?>(null) }
+    var popupTarget by remember { mutableStateOf<PopupTarget?>(null) }
+    var popupShortcuts by remember { mutableStateOf<List<ShortcutUi>>(emptyList()) }
 
     LaunchedEffect(homeResetTick) {
         if (homeResetTick > 0) {
@@ -77,13 +87,13 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
             menuOpen = false
             favoritesEditorOpen = false
             themeEditorOpen = false
-            actionApp = null
+            popupTarget = null
         }
     }
 
     fun launchApp(app: AppInfo) {
         searchOpen = false
-        actionApp = null
+        popupTarget = null
         val intent = Intent(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_LAUNCHER)
             component = ComponentName(app.packageName, app.activityName)
@@ -95,7 +105,7 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     }
 
     fun openAppInfo(app: AppInfo) {
-        actionApp = null
+        popupTarget = null
         runCatching {
             context.startActivity(
                 Intent(
@@ -107,7 +117,7 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     }
 
     fun uninstallApp(app: AppInfo) {
-        actionApp = null
+        popupTarget = null
         runCatching {
             context.startActivity(
                 Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}"))
@@ -121,8 +131,9 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
         context.startActivity(Intent(context, SettingsActivity::class.java))
     }
 
-    BackHandler(enabled = searchOpen || favoritesEditorOpen || themeEditorOpen) {
+    BackHandler(enabled = searchOpen || favoritesEditorOpen || themeEditorOpen || popupTarget != null) {
         when {
+            popupTarget != null -> popupTarget = null
             themeEditorOpen -> themeEditorOpen = false
             searchOpen -> searchOpen = false
             favoritesEditorOpen -> favoritesEditorOpen = false
@@ -150,12 +161,15 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
             HomeScreen(
                 apps = visibleApps,
                 favoriteApps = favoriteApps,
+                folders = folders,
                 settings = settings,
                 mediaState = mediaState,
                 notificationPreviews = notificationPreviews,
                 isLoading = isLoading,
                 onLaunch = ::launchApp,
-                onLongPress = { app -> actionApp = app },
+                onLongPress = { app -> popupTarget = PopupTarget.App(app.packageName) },
+                onSwipeApp = { app -> popupTarget = PopupTarget.App(app.packageName) },
+                onOpenFolder = { folder -> popupTarget = PopupTarget.Folder(folder.id) },
                 onOpenSearch = { searchOpen = true },
                 onLongPressClock = { menuOpen = true },
                 onMediaPlayPause = viewModel::togglePlayPause,
@@ -175,24 +189,73 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
                 onLaunch = ::launchApp,
                 onLongPress = { app ->
                     searchOpen = false
-                    actionApp = app
+                    popupTarget = PopupTarget.App(app.packageName)
                 },
             )
         }
 
-        val sheetApp = actionApp
-        if (sheetApp != null) {
-            AppActionSheet(
-                app = sheetApp,
-                isFavorite = sheetApp.packageName in favoriteNames,
-                onDismiss = { actionApp = null },
-                onOpen = { launchApp(sheetApp) },
-                onToggleFavorite = { viewModel.toggleFavorite(sheetApp.packageName) },
-                onAppInfo = { openAppInfo(sheetApp) },
-                onUninstall = { uninstallApp(sheetApp) },
+        val target = popupTarget
+        if (target != null) {
+            val rawApp = (target as? PopupTarget.App)?.let { pkg ->
+                apps.firstOrNull { it.packageName == pkg.packageName }
+            }
+            val folder = (target as? PopupTarget.Folder)?.let { folderTarget ->
+                folders.firstOrNull { it.id == folderTarget.folderId }
+            }
+            val folderApps = remember(folder, visibleApps) {
+                folder?.packageNames?.mapNotNull { pkg ->
+                    visibleApps.firstOrNull { it.packageName == pkg }
+                }.orEmpty()
+            }
+            LaunchedEffect(target) {
+                popupShortcuts = when (target) {
+                    is PopupTarget.App -> viewModel.loadShortcuts(target.packageName)
+                    is PopupTarget.Folder -> emptyList()
+                }
+            }
+            AppPopupOverlay(
+                target = target,
+                app = rawApp,
+                alias = rawApp?.let { aliases[it.packageName] },
+                folder = folder,
+                folderApps = folderApps,
+                folders = folders,
+                isFavorite = rawApp?.packageName in favoriteNames,
+                notificationDetail = rawApp?.let { notificationDetails[it.packageName] },
+                shortcuts = popupShortcuts,
+                onDismiss = { popupTarget = null },
+                onLaunchApp = { launched -> launchApp(launched) },
+                onToggleFavorite = {
+                    rawApp?.let { viewModel.toggleFavorite(it.packageName) }
+                },
+                onAppInfo = { rawApp?.let { openAppInfo(it) } },
                 onHide = {
-                    viewModel.hideApp(sheetApp.packageName)
-                    actionApp = null
+                    rawApp?.let { viewModel.hideApp(it.packageName) }
+                    popupTarget = null
+                },
+                onUninstall = { rawApp?.let { uninstallApp(it) } },
+                onDismissNotification = viewModel::dismissNotification,
+                onReplyNotification = viewModel::replyToNotification,
+                onStartShortcut = { shortcut ->
+                    if (viewModel.startShortcut(shortcut)) popupTarget = null
+                },
+                onRenameApp = { alias ->
+                    rawApp?.let { viewModel.setAppAlias(it.packageName, alias) }
+                },
+                onToggleFolderMembership = { folderId ->
+                    rawApp?.let { viewModel.toggleAppInFolder(folderId, it.packageName) }
+                },
+                onCreateFolderWithApp = { name ->
+                    rawApp?.let { viewModel.createFolder(name, it.packageName) }
+                },
+                onRenameFolder = { name ->
+                    folder?.let { viewModel.renameFolder(it.id, name) }
+                },
+                onRemoveAppFromFolder = { pkg ->
+                    folder?.let { viewModel.removeAppFromFolder(it.id, pkg) }
+                },
+                onDeleteFolder = {
+                    folder?.let { viewModel.deleteFolder(it.id) }
                 },
             )
         }

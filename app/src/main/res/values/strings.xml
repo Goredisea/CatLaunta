@@ -120,4 +120,25 @@
     <string name="editor_text_shadow">Text shadow</string>
     <string name="editor_ui_scale">Interface scale</string>
     <string name="editor_preview_no_wallpaper">Can\'t Show Wallpaper</string>
+
+    <string name="popup_notifications">Notifications</string>
+    <string name="popup_dismiss">Dismiss</string>
+    <string name="popup_reply">Reply</string>
+    <string name="popup_reply_hint">Type a reply…</string>
+    <string name="popup_send">Send</string>
+    <string name="popup_shortcuts">Shortcuts</string>
+    <string name="popup_actions">Actions</string>
+    <string name="popup_add_to_folder">Add to folder</string>
+    <string name="popup_new_folder_hint">New folder name</string>
+    <string name="popup_create">Create</string>
+    <string name="popup_save">Save</string>
+    <string name="popup_clear_name">Clear name</string>
+    <string name="popup_rename_hint">App name</string>
+    <string name="popup_edit_folder">Edit folder</string>
+    <string name="popup_done_editing">Done</string>
+    <string name="popup_delete_folder">Delete folder</string>
+    <string name="popup_remove_from_folder">Remove from folder</string>
+    <string name="action_rename">Rename</string>
+    <string name="folder_apps_count">%1$d apps</string>
+    <string name="folder_empty">No apps yet. Add apps from their pop-up.</string>
 </resources>
