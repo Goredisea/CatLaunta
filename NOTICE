@@ -1,0 +1,22 @@
+CatLaunta 3.0
+===========
+
+This program is a derivative work based on Grace Launcher.
+
+Original work:
+  Grace Launcher
+  https://github.com/Galaxy-rio/GraceLauncher
+  Copyright (C) Galaxy-rio and the Grace Launcher contributors
+  Licensed under the GNU General Public License v3.0 (see LICENSE).
+
+Changes made for CatLaunta:
+  - Application renamed to CatLaunta; applicationId and Kotlin package
+    renamed from com.galaxyrio.gracelauncher to com.catlaunta.
+  - User-visible product name strings updated to CatLaunta.
+  - versionName set to 3.0.0 (versionCode 10, above the previous
+    CatLaunta release line so existing installs can update in place).
+  - Repository README/NOTICE replaced with this fork notice.
+
+The complete corresponding source code of this derivative work is
+available in this repository, under the GNU General Public License
+version 3.

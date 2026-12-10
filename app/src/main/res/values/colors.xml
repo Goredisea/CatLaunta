@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#10151B</color>
-    <color name="settings_background">#0E1116</color>
+    <!-- Full-colour app icon; monochrome artwork is tinted by the system or UI. -->
+    <color name="launcher_icon_background">#6865A8</color>
+    <color name="launcher_icon_foreground">#FFEDC2</color>
 </resources>

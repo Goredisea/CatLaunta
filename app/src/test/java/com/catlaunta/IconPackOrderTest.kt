@@ -1,0 +1,43 @@
+package com.catlaunta
+
+import com.catlaunta.data.firstMatchingPackIcon
+import com.catlaunta.data.normalizeIconPackOrder
+import com.catlaunta.data.IconDesignerSource
+import com.catlaunta.data.LauncherSettings
+import org.junit.Assert.*
+import org.junit.Test
+
+class IconPackOrderTest {
+    @Test fun firstMatchWinsAndLaterPacksAreNotRead() {
+        val visited = mutableListOf<String>()
+        val match = firstMatchingPackIcon(listOf("first", "second", "third")) { pack ->
+            visited += pack
+            if (pack == "first") null else "$pack-icon"
+        }
+        assertEquals("second" to "second-icon", match)
+        assertEquals(listOf("first", "second"), visited)
+    }
+
+    @Test fun changingTheOrderChangesPriorityAndNoMatchAllowsSystemFallback() {
+        val icons = mapOf("first" to "first-icon", "second" to "second-icon")
+        assertEquals("first" to "first-icon", firstMatchingPackIcon(listOf("first", "second"), icons::get))
+        assertEquals("second" to "second-icon", firstMatchingPackIcon(listOf("second", "first"), icons::get))
+        assertNull(firstMatchingPackIcon(listOf("missing", "unmapped"), icons::get))
+    }
+
+    @Test fun blanksAndDuplicatesCannotAffectTheOrder() {
+        assertEquals(listOf("second", "first"), normalizeIconPackOrder(listOf("", "second", " ", "first", "second")))
+    }
+
+    @Test fun designerPositionChangesPriorityWithoutChangingSourcePacks() {
+        val legacy = LauncherSettings(iconPackPackage = "first")
+        assertEquals(listOf(IconDesignerSource, "first"), legacy.iconSourceOrder)
+        assertFalse(legacy.packPrecedesDesigner("first"))
+        val ordered = legacy.withIconPacks(listOf("first", IconDesignerSource, "second", IconDesignerSource))
+        assertEquals(listOf("first", IconDesignerSource, "second"), ordered.iconSourceOrder)
+        assertEquals(listOf("first", "second"), ordered.enabledIconPackPackages)
+        assertTrue(ordered.packPrecedesDesigner("first"))
+        assertFalse(ordered.packPrecedesDesigner("second"))
+        assertFalse(ordered.packPrecedesDesigner(null))
+    }
+}
