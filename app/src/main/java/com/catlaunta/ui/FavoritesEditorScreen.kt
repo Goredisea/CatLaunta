@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -174,14 +175,14 @@ private fun FavoriteEditRow(
         Image(
             bitmap = app.icon,
             contentDescription = null,
+            contentScale = ContentScale.Fit,
             modifier = Modifier.size(38.dp),
         )
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(20.dp))
         Text(
             text = app.label,
             color = palette.text,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 18.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -240,14 +241,14 @@ private fun AllAppEditRow(
         Image(
             bitmap = app.icon,
             contentDescription = null,
-            modifier = Modifier.size(34.dp),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(38.dp),
         )
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(20.dp))
         Text(
             text = app.label,
             color = palette.text,
-            fontSize = 15.5.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 18.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),

@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.catlaunta.model.FontPreset
+import com.catlaunta.model.LauncherColorPreset
 import com.catlaunta.model.LauncherSettings
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
@@ -87,8 +89,16 @@ class SettingsRepository(context: Context) {
             showDate = this[SHOW_DATE_KEY] ?: defaults.showDate,
             showBattery = this[SHOW_BATTERY_KEY] ?: defaults.showBattery,
             clock24h = if (contains(CLOCK_24H_KEY)) this[CLOCK_24H_KEY] else null,
-            lightTheme = this[LIGHT_THEME_KEY] ?: defaults.lightTheme,
-            monochromeIcons = this[MONOCHROME_ICONS_KEY] ?: defaults.monochromeIcons,
+            textColorPreset = this[TEXT_COLOR_KEY]
+                ?.let { name -> LauncherColorPreset.entries.firstOrNull { it.name == name } }
+                ?: defaults.textColorPreset,
+            iconPackPackage = this[ICON_PACK_KEY]?.takeIf { it.isNotBlank() },
+            tintIconPack = this[TINT_ICON_PACK_KEY] ?: defaults.tintIconPack,
+            fontPreset = this[FONT_PRESET_KEY]
+                ?.let { name -> FontPreset.entries.firstOrNull { it.name == name } }
+                ?: defaults.fontPreset,
+            customFontFileName = this[CUSTOM_FONT_FILE_KEY],
+            customFontDisplayName = this[CUSTOM_FONT_NAME_KEY],
             dim = (this[DIM_KEY] ?: defaults.dim).coerceIn(0f, 1f),
         )
     }
@@ -98,8 +108,18 @@ class SettingsRepository(context: Context) {
         this[SHOW_DATE_KEY] = settings.showDate
         this[SHOW_BATTERY_KEY] = settings.showBattery
         settings.clock24h?.let { this[CLOCK_24H_KEY] = it } ?: remove(CLOCK_24H_KEY)
-        this[LIGHT_THEME_KEY] = settings.lightTheme
-        this[MONOCHROME_ICONS_KEY] = settings.monochromeIcons
+
+        this[TEXT_COLOR_KEY] = settings.textColorPreset.name
+        settings.iconPackPackage?.let { this[ICON_PACK_KEY] = it } ?: remove(ICON_PACK_KEY)
+        this[TINT_ICON_PACK_KEY] = settings.tintIconPack
+        this[FONT_PRESET_KEY] = settings.fontPreset.name
+        settings.customFontFileName
+            ?.let { this[CUSTOM_FONT_FILE_KEY] = it }
+            ?: remove(CUSTOM_FONT_FILE_KEY)
+        settings.customFontDisplayName
+            ?.let { this[CUSTOM_FONT_NAME_KEY] = it }
+            ?: remove(CUSTOM_FONT_NAME_KEY)
+
         this[DIM_KEY] = settings.dim.coerceIn(0f, 1f)
     }
 
@@ -110,8 +130,12 @@ class SettingsRepository(context: Context) {
         val SHOW_DATE_KEY = booleanPreferencesKey("showDate")
         val SHOW_BATTERY_KEY = booleanPreferencesKey("showBattery")
         val CLOCK_24H_KEY = booleanPreferencesKey("clock24h")
-        val LIGHT_THEME_KEY = booleanPreferencesKey("lightTheme")
-        val MONOCHROME_ICONS_KEY = booleanPreferencesKey("monochromeIcons")
+        val TEXT_COLOR_KEY = stringPreferencesKey("textColorPreset")
+        val ICON_PACK_KEY = stringPreferencesKey("iconPackPackage")
+        val TINT_ICON_PACK_KEY = booleanPreferencesKey("tintIconPack")
+        val FONT_PRESET_KEY = stringPreferencesKey("fontPreset")
+        val CUSTOM_FONT_FILE_KEY = stringPreferencesKey("customFontFileName")
+        val CUSTOM_FONT_NAME_KEY = stringPreferencesKey("customFontDisplayName")
         val DIM_KEY = floatPreferencesKey("wallpaperDim")
     }
 }

@@ -1,14 +1,21 @@
 package com.catlaunta.data
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import android.util.LruCache
 
 /**
  * Rasterizes app icons once and keeps the resulting bitmaps in an LRU cache.
- * Access can come from a background loader and the main thread, so every
- * operation is synchronized.
+ * Rendering happens off the main thread; all cache access is synchronized.
  */
 class IconCache {
 
@@ -37,18 +44,113 @@ class IconCache {
 
     companion object {
         private const val MAX_ENTRIES = 256
+        const val ICON_SIZE = 192
+        private const val DISPLAY_ICON_DP = 38f
+        private const val INITIAL_STROKE_DP = 1.5f
 
         /** Draws any drawable into a square bitmap with transparent padding. */
-        fun rasterize(drawable: Drawable, sizePx: Int = 192): ImageBitmap {
-            val bitmap = android.graphics.Bitmap.createBitmap(
-                sizePx,
-                sizePx,
-                android.graphics.Bitmap.Config.ARGB_8888,
-            )
-            val canvas = android.graphics.Canvas(bitmap)
+        fun rasterize(drawable: Drawable, sizePx: Int = ICON_SIZE): Bitmap {
+            val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
             drawable.setBounds(0, 0, sizePx, sizePx)
             drawable.draw(canvas)
-            return bitmap.asImageBitmap()
+            return bitmap
         }
+
+        fun tint(source: Bitmap, colorArgb: Int): Bitmap {
+            val tinted = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(tinted)
+            canvas.drawBitmap(source, 0f, 0f, null)
+            val paint = Paint().apply {
+                color = colorArgb
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+            }
+            canvas.drawRect(0f, 0f, source.width.toFloat(), source.height.toFloat(), paint)
+            return tinted
+        }
+
+        /**
+         * Crops transparent padding and fits the visible glyph into the box.
+         * This normalizes adaptive foreground safe-zone padding and legacy icons.
+         */
+        fun trimAndFit(
+            source: Bitmap,
+            sizePx: Int = ICON_SIZE,
+            paddingFraction: Float = 0.06f,
+        ): Bitmap {
+            val pixels = IntArray(source.width * source.height)
+            source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
+            val bounds = IconAnalysis.alphaBounds(pixels, source.width, source.height)
+                ?: return Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+
+            val padding = sizePx * paddingFraction
+            val available = sizePx - padding * 2f
+            val scale = minOf(
+                available / bounds.width.toFloat(),
+                available / bounds.height.toFloat(),
+            )
+            val destWidth = bounds.width * scale
+            val destHeight = bounds.height * scale
+            val left = (sizePx - destWidth) / 2f
+            val top = (sizePx - destHeight) / 2f
+
+            val output = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(output)
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+            canvas.drawBitmap(
+                source,
+                Rect(bounds.left, bounds.top, bounds.right, bounds.bottom),
+                RectF(left, top, left + destWidth, top + destHeight),
+                paint,
+            )
+            return output
+        }
+
+        fun hasContent(bitmap: Bitmap): Boolean {
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            return IconAnalysis.hasContent(pixels, bitmap.width, bitmap.height)
+        }
+
+        fun isSolidBlock(bitmap: Bitmap): Boolean {
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            return IconAnalysis.isSolidBlock(pixels, bitmap.width, bitmap.height)
+        }
+
+        /** Thin circle + initial glyph, used when an icon is a solid block. */
+        fun fallbackInitial(
+            label: String,
+            tintArgb: Int,
+            typeface: Typeface,
+            sizePx: Int = ICON_SIZE,
+        ): Bitmap {
+            val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            val center = sizePx / 2f
+            val stroke = sizePx * (INITIAL_STROKE_DP / DISPLAY_ICON_DP)
+            val radius = sizePx * 0.41f
+
+            val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = tintArgb
+                style = Paint.Style.STROKE
+                strokeWidth = stroke
+            }
+            canvas.drawCircle(center, center, radius, ring)
+
+            val glyph = label.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+            val text = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+                color = tintArgb
+                this.typeface = typeface
+                textSize = sizePx * 0.52f
+                textAlign = Paint.Align.CENTER
+            }
+            val metrics = text.fontMetrics
+            val baseline = center - (metrics.ascent + metrics.descent) / 2f
+            canvas.drawText(glyph, center, baseline, text)
+            return bitmap
+        }
+
+        fun asImage(bitmap: Bitmap): ImageBitmap = bitmap.asImageBitmap()
     }
 }

@@ -1,9 +1,6 @@
 package com.catlaunta.ui
 
-import android.app.Activity
 import android.content.ComponentName
-import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -14,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,8 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
 import com.catlaunta.model.AppInfo
 import com.catlaunta.model.LauncherSettings
 import com.catlaunta.ui.components.AppActionSheet
@@ -39,8 +33,6 @@ import com.catlaunta.ui.theme.LocalLauncherPalette
 @Composable
 fun LauncherScreen(viewModel: LauncherViewModel) {
     val context = LocalContext.current
-    val view = LocalView.current
-    val palette = LocalLauncherPalette.current
 
     val apps by viewModel.apps.collectAsState()
     val favoriteApps by viewModel.favoriteApps.collectAsState()
@@ -65,15 +57,6 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
             menuOpen = false
             favoritesEditorOpen = false
             actionApp = null
-        }
-    }
-
-    val activity = remember(context) { context.findActivity() }
-    SideEffect {
-        activity?.window?.let { window ->
-            val controller = WindowCompat.getInsetsController(window, view)
-            controller.isAppearanceLightStatusBars = settings.lightTheme
-            controller.isAppearanceLightNavigationBars = settings.lightTheme
         }
     }
 
@@ -164,7 +147,6 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
             SearchOverlay(
                 apps = visibleApps,
                 favoriteApps = favoriteApps,
-                monochromeIcons = settings.monochromeIcons,
                 onClose = { searchOpen = false },
                 onLaunch = ::launchApp,
                 onLongPress = { app ->
@@ -218,21 +200,9 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
 private fun ScrimBackground(settings: LauncherSettings) {
     val palette = LocalLauncherPalette.current
     val dim = settings.dim.coerceIn(0f, 1f)
-    val base = if (palette.isLight) {
-        0.32f + dim * 0.28f
-    } else {
-        0.08f + dim * 0.16f
-    }
-    val top = if (palette.isLight) {
-        (0.38f + dim * 0.42f).coerceAtMost(0.9f)
-    } else {
-        (0.12f + dim * 0.58f).coerceAtMost(0.86f)
-    }
-    val bottom = if (palette.isLight) {
-        (0.16f + dim * 0.24f).coerceAtMost(0.42f)
-    } else {
-        (0.04f + dim * 0.22f).coerceAtMost(0.4f)
-    }
+    val base = 0.08f + dim * 0.16f
+    val top = (0.12f + dim * 0.58f).coerceAtMost(0.86f)
+    val bottom = (0.04f + dim * 0.22f).coerceAtMost(0.4f)
 
     Box(Modifier.fillMaxSize().background(palette.scrim.copy(alpha = base)))
     Box(
@@ -248,13 +218,4 @@ private fun ScrimBackground(settings: LauncherSettings) {
                 ),
             ),
     )
-}
-
-private fun Context.findActivity(): Activity? {
-    var current: Context = this
-    while (current is ContextWrapper) {
-        if (current is Activity) return current
-        current = current.baseContext
-    }
-    return current as? Activity
 }

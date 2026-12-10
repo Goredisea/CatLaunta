@@ -1,17 +1,25 @@
 package com.catlaunta.ui.theme
 
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.catlaunta.model.LauncherColorPreset
+import com.catlaunta.model.LauncherSettings
 
 @Immutable
 data class LauncherPalette(
-    val isLight: Boolean,
     val text: Color,
     val secondary: Color,
     val tertiary: Color,
@@ -24,73 +32,88 @@ data class LauncherPalette(
     val glass: Color,
 )
 
-private val DarkPalette = LauncherPalette(
-    isLight = false,
-    text = Color(0xFFF7F8FA),
-    secondary = Color(0xCCF7F8FA),
-    tertiary = Color(0x8AF7F8FA),
-    scrim = Color(0xFF000000),
-    sheet = Color(0xFF14181E),
-    sheetBorder = Color(0x1FFFFFFF),
-    accent = Color(0xFF8BD0FF),
-    rowPressed = Color(0x16FFFFFF),
-    shadow = Color(0xB3000000),
-    glass = Color(0x1FFFFFFF),
+/** The exact retro drop shadow used by every text in the launcher. */
+val LauncherShadow = Shadow(
+    color = Color.Black.copy(alpha = 0.65f),
+    offset = Offset(3f, 3f),
+    blurRadius = 4f,
 )
 
-private val LightPalette = LauncherPalette(
-    isLight = true,
-    text = Color(0xFF0E1116),
-    secondary = Color(0xB30E1116),
-    tertiary = Color(0x800E1116),
-    scrim = Color(0xFFFFFFFF),
-    sheet = Color(0xFFF4F6F8),
-    sheetBorder = Color(0x14000000),
-    accent = Color(0xFF0B6BCB),
-    rowPressed = Color(0x14000000),
-    shadow = Color(0xB3FFFFFF),
-    glass = Color(0x38FFFFFF),
-)
+fun LauncherColorPreset.color(): Color = Color(argb)
 
-val LocalLauncherPalette = staticCompositionLocalOf { DarkPalette }
+fun launcherPalette(preset: LauncherColorPreset): LauncherPalette {
+    val text = preset.color()
+    return LauncherPalette(
+        text = text,
+        secondary = text.copy(alpha = 0.82f),
+        tertiary = text.copy(alpha = 0.58f),
+        scrim = Color.Black,
+        sheet = Color(0xFF14181E),
+        sheetBorder = text.copy(alpha = 0.18f),
+        accent = text,
+        rowPressed = text.copy(alpha = 0.10f),
+        shadow = Color.Black.copy(alpha = 0.65f),
+        glass = text.copy(alpha = 0.12f),
+    )
+}
 
-fun launcherPalette(light: Boolean): LauncherPalette =
-    if (light) LightPalette else DarkPalette
+val LocalLauncherPalette = staticCompositionLocalOf {
+    launcherPalette(LauncherColorPreset.CREAM)
+}
 
 @Composable
 fun CatLauntaTheme(
-    light: Boolean = false,
+    settings: LauncherSettings,
     content: @Composable () -> Unit,
 ) {
-    val palette = launcherPalette(light)
-    val scheme = if (light) {
-        lightColorScheme(
-            primary = palette.accent,
-            onPrimary = Color.White,
-            background = Color.Transparent,
-            onBackground = palette.text,
-            surface = palette.sheet,
-            onSurface = palette.text,
-            surfaceVariant = Color(0xFFE6E9ED),
-            onSurfaceVariant = palette.secondary,
-        )
-    } else {
-        darkColorScheme(
-            primary = palette.accent,
-            onPrimary = Color(0xFF04243A),
-            background = Color.Transparent,
-            onBackground = palette.text,
-            surface = palette.sheet,
-            onSurface = palette.text,
-            surfaceVariant = Color(0xFF232A31),
-            onSurfaceVariant = palette.secondary,
-        )
+    val palette = remember(settings.textColorPreset) {
+        launcherPalette(settings.textColorPreset)
     }
+    val fonts = rememberLauncherFonts(settings)
 
-    CompositionLocalProvider(LocalLauncherPalette provides palette) {
-        MaterialTheme(
-            colorScheme = scheme,
-            content = content,
-        )
+    val base = TextStyle(
+        fontFamily = fonts.body,
+        shadow = LauncherShadow,
+    )
+    val typography = Typography(
+        displayLarge = base.copy(fontSize = 38.sp, lineHeight = 46.sp, fontWeight = FontWeight.Normal),
+        displayMedium = base.copy(fontSize = 32.sp, lineHeight = 40.sp),
+        displaySmall = base.copy(fontSize = 28.sp, lineHeight = 34.sp),
+        headlineLarge = base.copy(fontSize = 26.sp, lineHeight = 32.sp),
+        headlineMedium = base.copy(fontSize = 23.sp, lineHeight = 29.sp),
+        headlineSmall = base.copy(fontSize = 21.sp, lineHeight = 27.sp),
+        titleLarge = base.copy(fontSize = 19.sp, lineHeight = 25.sp),
+        titleMedium = base.copy(fontSize = 17.sp, lineHeight = 22.sp),
+        titleSmall = base.copy(fontSize = 15.sp, lineHeight = 20.sp),
+        bodyLarge = base.copy(fontSize = 18.sp, lineHeight = 24.sp),
+        bodyMedium = base.copy(fontSize = 15.sp, lineHeight = 20.sp),
+        bodySmall = base.copy(fontSize = 13.sp, lineHeight = 18.sp),
+        labelLarge = base.copy(fontSize = 14.sp, lineHeight = 19.sp),
+        labelMedium = base.copy(fontSize = 12.sp, lineHeight = 16.sp),
+        labelSmall = base.copy(fontSize = 11.sp, lineHeight = 15.sp),
+    )
+
+    val scheme = darkColorScheme(
+        primary = palette.accent,
+        onPrimary = palette.sheet,
+        background = Color.Transparent,
+        onBackground = palette.text,
+        surface = palette.sheet,
+        onSurface = palette.text,
+        surfaceVariant = Color(0xFF232A31),
+        onSurfaceVariant = palette.secondary,
+    )
+
+    MaterialTheme(
+        colorScheme = scheme,
+        typography = typography,
+    ) {
+        CompositionLocalProvider(
+            LocalLauncherPalette provides palette,
+            LocalLauncherFonts provides fonts,
+            LocalTextStyle provides typography.bodyLarge,
+        ) {
+            content()
+        }
     }
 }

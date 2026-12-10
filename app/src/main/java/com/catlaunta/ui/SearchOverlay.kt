@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,6 +51,8 @@ import com.catlaunta.R
 import com.catlaunta.model.AppInfo
 import com.catlaunta.ui.components.AllAppsHeader
 import com.catlaunta.ui.components.AppRow
+import com.catlaunta.ui.theme.LauncherShadow
+import com.catlaunta.ui.theme.LocalLauncherFonts
 import com.catlaunta.ui.theme.LocalLauncherPalette
 
 /**
@@ -63,16 +64,15 @@ import com.catlaunta.ui.theme.LocalLauncherPalette
 fun SearchOverlay(
     apps: List<AppInfo>,
     favoriteApps: List<AppInfo>,
-    monochromeIcons: Boolean,
     onClose: () -> Unit,
     onLaunch: (AppInfo) -> Unit,
     onLongPress: (AppInfo) -> Unit,
 ) {
     val palette = LocalLauncherPalette.current
+    val fonts = LocalLauncherFonts.current
     var query by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val iconTint = if (monochromeIcons) palette.text else null
 
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
@@ -104,8 +104,9 @@ fun SearchOverlay(
                     singleLine = true,
                     textStyle = TextStyle(
                         color = palette.text,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontFamily = fonts.body,
+                        fontSize = 18.sp,
+                        shadow = LauncherShadow,
                     ),
                     cursorBrush = SolidColor(palette.accent),
                     modifier = Modifier
@@ -190,9 +191,8 @@ fun SearchOverlay(
                                 app = app,
                                 onClick = { onLaunch(app) },
                                 onLongClick = { onLongPress(app) },
-                                iconSize = 40.dp,
-                                labelSize = 17.sp,
-                                iconTint = iconTint,
+                                iconSize = 38.dp,
+                                labelSize = 18.sp,
                             )
                         }
                         item(key = "all-header") {
@@ -204,9 +204,8 @@ fun SearchOverlay(
                             app = app,
                             onClick = { onLaunch(app) },
                             onLongClick = { onLongPress(app) },
-                            iconSize = 40.dp,
-                            labelSize = 16.5.sp,
-                            iconTint = iconTint,
+                            iconSize = 38.dp,
+                            labelSize = 18.sp,
                         )
                     }
                 }

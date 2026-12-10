@@ -4,6 +4,8 @@ import android.content.Intent
 import android.provider.Settings
 import android.text.format.DateFormat
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,9 +27,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -40,14 +44,17 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -56,8 +63,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.catlaunta.BuildConfig
 import com.catlaunta.R
+import com.catlaunta.data.FontRepository
+import com.catlaunta.model.FontPreset
+import com.catlaunta.model.LauncherColorPreset
 import com.catlaunta.ui.theme.LocalLauncherPalette
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -68,12 +79,48 @@ fun SettingsScreen(
     val palette = LocalLauncherPalette.current
     val settings by viewModel.settings.collectAsState()
     val apps by viewModel.apps.collectAsState()
+    val iconPacks by viewModel.iconPacks.collectAsState()
     val hiddenNames by viewModel.hiddenPackageNames.collectAsState()
     val hiddenApps = remember(apps, hiddenNames) {
         apps.filter { it.packageName in hiddenNames }
     }
     val use24Hour = settings.clock24h ?: DateFormat.is24HourFormat(context)
     val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 28.dp
+    val scope = rememberCoroutineScope()
+    val fontRepository = remember(context) { FontRepository(context) }
+
+    val importFont = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                fontRepository.import(uri)
+                    .onSuccess { imported ->
+                        viewModel.updateSettings {
+                            it.copy(
+                                fontPreset = FontPreset.CUSTOM,
+                                customFontFileName = imported.fileName,
+                                customFontDisplayName = imported.displayName,
+                            )
+                        }
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.font_import_success),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                    .onFailure {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.font_import_failed),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { viewModel.refreshIconPacks() }
 
     Box(
         modifier = Modifier
@@ -150,26 +197,14 @@ fun SettingsScreen(
                     )
                 }
 
-                item(key = "appearance-header") {
-                    SectionLabel(stringResource(R.string.settings_appearance))
+                item(key = "colors-header") {
+                    SectionLabel(stringResource(R.string.settings_colors))
                 }
-                item(key = "light-theme") {
-                    SettingSwitch(
-                        title = stringResource(R.string.settings_light_theme),
-                        checked = settings.lightTheme,
-                        onToggle = {
-                            viewModel.updateSettings { it.copy(lightTheme = !it.lightTheme) }
-                        },
-                    )
-                }
-                item(key = "monochrome-icons") {
-                    SettingSwitch(
-                        title = stringResource(R.string.settings_monochrome),
-                        checked = settings.monochromeIcons,
-                        onToggle = {
-                            viewModel.updateSettings {
-                                it.copy(monochromeIcons = !it.monochromeIcons)
-                            }
+                item(key = "color-presets") {
+                    ColorPresetList(
+                        selected = settings.textColorPreset,
+                        onSelect = { preset ->
+                            viewModel.updateSettings { it.copy(textColorPreset = preset) }
                         },
                     )
                 }
@@ -178,6 +213,123 @@ fun SettingsScreen(
                         value = settings.dim,
                         onChangeFinished = { newValue ->
                             viewModel.updateSettings { it.copy(dim = newValue) }
+                        },
+                    )
+                }
+
+                item(key = "font-header") {
+                    SectionLabel(stringResource(R.string.settings_font))
+                }
+                item(key = "font-pixelify") {
+                    FontChoiceRow(
+                        title = stringResource(R.string.font_pixelify),
+                        selected = settings.fontPreset == FontPreset.PIXELIFY,
+                        onClick = {
+                            viewModel.updateSettings { it.copy(fontPreset = FontPreset.PIXELIFY) }
+                        },
+                    )
+                }
+                item(key = "font-vt323") {
+                    FontChoiceRow(
+                        title = stringResource(R.string.font_vt323),
+                        selected = settings.fontPreset == FontPreset.VT323,
+                        onClick = {
+                            viewModel.updateSettings { it.copy(fontPreset = FontPreset.VT323) }
+                        },
+                    )
+                }
+                if (settings.customFontFileName != null) {
+                    item(key = "font-custom") {
+                        FontChoiceRow(
+                            title = stringResource(
+                                R.string.font_custom_name,
+                                settings.customFontDisplayName
+                                    ?: settings.customFontFileName
+                                    ?: "custom.ttf",
+                            ),
+                            selected = settings.fontPreset == FontPreset.CUSTOM,
+                            onClick = {
+                                viewModel.updateSettings { it.copy(fontPreset = FontPreset.CUSTOM) }
+                            },
+                        )
+                    }
+                }
+                item(key = "font-import") {
+                    Row(
+                        modifier = Modifier.padding(top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Button(
+                            onClick = { importFont.launch(arrayOf("*/*")) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.accent,
+                                contentColor = palette.sheet,
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.font_import),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        if (settings.customFontFileName != null) {
+                            TextButton(
+                                onClick = {
+                                    viewModel.updateSettings {
+                                        it.copy(fontPreset = FontPreset.PIXELIFY)
+                                    }
+                                },
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.font_restore),
+                                    color = palette.secondary,
+                                    fontSize = 14.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                item(key = "icon-packs-header") {
+                    SectionLabel(stringResource(R.string.settings_icon_packs))
+                }
+                item(key = "icon-pack-none") {
+                    IconPackRow(
+                        title = stringResource(R.string.icon_pack_none),
+                        selected = settings.iconPackPackage == null,
+                        onClick = {
+                            viewModel.updateSettings { it.copy(iconPackPackage = null) }
+                        },
+                    )
+                }
+                items(iconPacks, key = { "pack:${it.packageName}" }) { pack ->
+                    IconPackRow(
+                        title = pack.label,
+                        selected = settings.iconPackPackage == pack.packageName,
+                        onClick = {
+                            viewModel.updateSettings { it.copy(iconPackPackage = pack.packageName) }
+                        },
+                    )
+                }
+                if (iconPacks.isEmpty()) {
+                    item(key = "icon-packs-empty") {
+                        Text(
+                            text = stringResource(R.string.icon_packs_empty),
+                            color = palette.tertiary,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(vertical = 6.dp),
+                        )
+                    }
+                }
+                item(key = "tint-icon-pack") {
+                    SettingSwitch(
+                        title = stringResource(R.string.settings_tint_icon_pack),
+                        checked = settings.tintIconPack,
+                        onToggle = {
+                            viewModel.updateSettings {
+                                it.copy(tintIconPack = !it.tintIconPack)
+                            }
                         },
                     )
                 }
@@ -335,6 +487,126 @@ private fun SettingSwitch(
                 uncheckedBorderColor = palette.sheetBorder,
             ),
         )
+    }
+}
+
+@Composable
+private fun ColorPresetList(
+    selected: LauncherColorPreset,
+    onSelect: (LauncherColorPreset) -> Unit,
+) {
+    val palette = LocalLauncherPalette.current
+    Column {
+        LauncherColorPreset.entries.forEach { preset ->
+            val isSelected = preset == selected
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onSelect(preset) }
+                    .padding(horizontal = 2.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .background(Color(preset.argb), CircleShape),
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = colorPresetLabel(preset),
+                    color = palette.text,
+                    fontSize = 15.5.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun colorPresetLabel(preset: LauncherColorPreset): String = stringResource(
+    when (preset) {
+        LauncherColorPreset.CREAM -> R.string.color_cream
+        LauncherColorPreset.PURE_WHITE -> R.string.color_pure_white
+        LauncherColorPreset.AMBER -> R.string.color_amber
+        LauncherColorPreset.RETRO_GREEN -> R.string.color_retro_green
+    },
+)
+
+@Composable
+private fun FontChoiceRow(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val palette = LocalLauncherPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 2.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            color = palette.text,
+            fontSize = 15.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) {
+            Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                tint = palette.accent,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun IconPackRow(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val palette = LocalLauncherPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 2.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            color = palette.text,
+            fontSize = 15.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) {
+            Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                tint = palette.accent,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 

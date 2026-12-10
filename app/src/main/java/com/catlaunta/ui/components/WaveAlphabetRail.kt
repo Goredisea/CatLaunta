@@ -28,7 +28,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -39,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.catlaunta.ui.theme.LauncherShadow
+import com.catlaunta.ui.theme.LocalLauncherFonts
 import com.catlaunta.ui.theme.LocalLauncherPalette
 import kotlin.math.exp
 
@@ -59,6 +60,7 @@ fun WaveAlphabetRail(
     onScrubFinished: () -> Unit = {},
 ) {
     val palette = LocalLauncherPalette.current
+    val fonts = LocalLauncherFonts.current
     val entries = remember(letters) {
         listOf(RAIL_HOME) + letters.distinct().sortedWith(compareBy({ it == "#" }, { it }))
     }
@@ -95,11 +97,6 @@ fun WaveAlphabetRail(
         val railHeightPx = with(density) { railHeight.toPx() }
         val pullPx = with(density) { 30.dp.toPx() }
         val waveRadiusPx = with(density) { 64.dp.toPx() }
-        val shadow = Shadow(
-            color = palette.shadow,
-            offset = androidx.compose.ui.geometry.Offset(0f, 1.5f),
-            blurRadius = 9f,
-        )
 
         fun indexAt(y: Float): Int {
             if (entries.size <= 1) return 0
@@ -146,10 +143,11 @@ fun WaveAlphabetRail(
                                 else -> 0.62f
                             },
                         ),
+                        fontFamily = fonts.body,
                         fontSize = 10.sp,
                         lineHeight = 11.sp,
                         fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Medium,
-                        style = TextStyle(shadow = shadow),
+                        style = TextStyle(shadow = LauncherShadow),
                     )
                 }
             }
@@ -175,8 +173,10 @@ fun WaveAlphabetRail(
                 Text(
                     text = entries[activeIndex],
                     color = palette.text,
+                    fontFamily = fonts.body,
                     fontSize = if (entries[activeIndex] == RAIL_HOME) 16.sp else 15.sp,
                     fontWeight = FontWeight.Bold,
+                    style = TextStyle(shadow = LauncherShadow),
                 )
             }
         }

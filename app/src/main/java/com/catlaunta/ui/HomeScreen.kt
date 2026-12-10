@@ -209,9 +209,9 @@ fun HomeScreen(
                 .fillMaxSize()
                 .nestedScroll(pullToSearch),
             contentPadding = PaddingValues(
-                start = 18.dp,
+                start = 28.dp,
                 end = 52.dp,
-                top = statusTop + 6.dp,
+                top = statusTop + 8.dp,
                 bottom = navBottom + 28.dp,
             ),
             verticalArrangement = Arrangement.Top,
@@ -221,7 +221,7 @@ fun HomeScreen(
                     settings = settings,
                     onSearch = onOpenSearch,
                     onMenu = onOpenMenu,
-                    modifier = Modifier.padding(bottom = 12.dp),
+                    modifier = Modifier.padding(bottom = 18.dp),
                 )
             }
 
@@ -242,9 +242,8 @@ fun HomeScreen(
                         app = row.app,
                         onClick = { onLaunch(row.app) },
                         onLongClick = { onLongPress(row.app) },
-                        iconSize = 45.dp,
+                        iconSize = 38.dp,
                         labelSize = 18.sp,
-                        iconTint = if (settings.monochromeIcons) palette.text else null,
                         modifier = Modifier.padding(vertical = 1.dp),
                     )
 
@@ -252,9 +251,8 @@ fun HomeScreen(
                         app = row.app,
                         onClick = { onLaunch(row.app) },
                         onLongClick = { onLongPress(row.app) },
-                        iconSize = 37.dp,
-                        labelSize = 16.5.sp,
-                        iconTint = if (settings.monochromeIcons) palette.text else null,
+                        iconSize = 38.dp,
+                        labelSize = 18.sp,
                     )
 
                     is HomeRow.Section -> LetterHeader(letter = row.letter)
@@ -275,7 +273,7 @@ fun HomeScreen(
                         text = stringResource(R.string.loading_apps),
                         color = palette.tertiary,
                         fontSize = 15.sp,
-                        modifier = Modifier.padding(start = 12.dp, top = 18.dp),
+                        modifier = Modifier.padding(top = 18.dp),
                     )
                 }
             } else if (apps.isEmpty()) {
@@ -284,7 +282,7 @@ fun HomeScreen(
                         text = stringResource(R.string.no_apps),
                         color = palette.tertiary,
                         fontSize = 15.sp,
-                        modifier = Modifier.padding(start = 12.dp, top = 18.dp),
+                        modifier = Modifier.padding(top = 18.dp),
                     )
                 }
             }

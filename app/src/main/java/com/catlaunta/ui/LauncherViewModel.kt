@@ -4,8 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.catlaunta.data.AppRepository
+import com.catlaunta.data.IconStyle
 import com.catlaunta.data.SettingsRepository
+import com.catlaunta.data.toIconStyle
 import com.catlaunta.model.AppInfo
+import com.catlaunta.model.IconPackInfo
 import com.catlaunta.model.LauncherSettings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,8 +21,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Owns the app list, favorites, hidden apps and settings. Everything is
- * persisted through [SettingsRepository]; app icons are reloaded when the
- * monochrome appearance changes.
+ * persisted through [SettingsRepository]; icons are rerendered whenever the
+ * color preset, icon pack or tint toggle changes.
  */
 class LauncherViewModel(
     private val repository: AppRepository,
@@ -34,6 +37,9 @@ class LauncherViewModel(
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _iconPacks = MutableStateFlow<List<IconPackInfo>>(emptyList())
+    val iconPacks: StateFlow<List<IconPackInfo>> = _iconPacks.asStateFlow()
 
     private val _favoritePackageNames = MutableStateFlow<List<String>>(emptyList())
     val favoritePackageNames: StateFlow<List<String>> = _favoritePackageNames.asStateFlow()
@@ -56,15 +62,17 @@ class LauncherViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private var reloadJob: Job? = null
-    private var lastMonochrome: Boolean? = null
+    private var iconPackJob: Job? = null
+    private var lastIconStyle: IconStyle = _settings.value.toIconStyle()
 
     init {
         viewModelScope.launch {
             preferences.settingsFlow.collect { newSettings ->
-                val monochromeChanged = lastMonochrome != newSettings.monochromeIcons
+                val newStyle = newSettings.toIconStyle()
+                val styleChanged = lastIconStyle != newStyle
                 _settings.value = newSettings
-                if (monochromeChanged) {
-                    lastMonochrome = newSettings.monochromeIcons
+                if (styleChanged) {
+                    lastIconStyle = newStyle
                     reload()
                 }
             }
@@ -76,16 +84,26 @@ class LauncherViewModel(
             preferences.hiddenPackageNamesFlow.collect { _hiddenPackageNames.value = it }
         }
         reload()
+        refreshIconPacks()
     }
 
     fun reload() {
         reloadJob?.cancel()
         reloadJob = viewModelScope.launch {
             _isLoading.value = true
-            val monochrome = _settings.value.monochromeIcons
-            val loaded = runCatching { repository.loadApps(monochrome) }.getOrDefault(_apps.value)
+            val style = _settings.value.toIconStyle()
+            val loaded = runCatching { repository.loadApps(style) }.getOrDefault(_apps.value)
             _apps.value = loaded
             _isLoading.value = false
+        }
+    }
+
+    /** Reads installed ADW/Nova/AndDoes icon packs off the main thread. */
+    fun refreshIconPacks() {
+        iconPackJob?.cancel()
+        iconPackJob = viewModelScope.launch {
+            val packs = runCatching { repository.loadIconPacks() }.getOrDefault(emptyList())
+            _iconPacks.value = packs
         }
     }
 
@@ -94,6 +112,7 @@ class LauncherViewModel(
             repository.invalidateIcon(packageName)
         }
         reload()
+        refreshIconPacks()
     }
 
     fun toggleFavorite(packageName: String) {

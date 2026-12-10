@@ -6,11 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
 import com.catlaunta.data.AppRepository
 import com.catlaunta.data.SettingsRepository
@@ -33,13 +30,7 @@ class SettingsActivity : ComponentActivity() {
 
         setContent {
             val settings by viewModel.settings.collectAsState()
-            val view = LocalView.current
-            SideEffect {
-                val controller = WindowCompat.getInsetsController(window, view)
-                controller.isAppearanceLightStatusBars = settings.lightTheme
-                controller.isAppearanceLightNavigationBars = settings.lightTheme
-            }
-            CatLauntaTheme(light = settings.lightTheme) {
+            CatLauntaTheme(settings = settings) {
                 SettingsScreen(
                     viewModel = viewModel,
                     onBack = { finish() },

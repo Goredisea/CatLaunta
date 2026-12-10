@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by viewModel.settings.collectAsState()
-            CatLauntaTheme(light = settings.lightTheme) {
+            CatLauntaTheme(settings = settings) {
                 LauncherScreen(viewModel)
             }
         }

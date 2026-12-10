@@ -38,13 +38,30 @@
     <string name="settings_show_date">Show date</string>
     <string name="settings_show_battery">Show battery</string>
     <string name="settings_24h">24-hour time</string>
-    <string name="settings_appearance">Appearance</string>
-    <string name="settings_light_theme">Light theme</string>
-    <string name="settings_monochrome">Monochrome icons</string>
+    <string name="settings_colors">Colors</string>
+    <string name="settings_font">Font</string>
+    <string name="settings_icon_packs">Icon packs</string>
+    <string name="settings_tint_icon_pack">Tint icon pack</string>
     <string name="settings_dim">Wallpaper dim</string>
     <string name="settings_behavior">Home screen</string>
     <string name="settings_hidden_apps">Hidden apps</string>
     <string name="settings_default_launcher">Set as default launcher</string>
     <string name="settings_about">CatLaunta is a minimal, list-based home screen inspired by Niagara Launcher.</string>
     <string name="settings_version">Version %1$s</string>
+
+    <string name="color_cream">Cream</string>
+    <string name="color_pure_white">Pure white</string>
+    <string name="color_amber">Amber</string>
+    <string name="color_retro_green">Retro green</string>
+
+    <string name="font_pixelify">Pixelify Sans</string>
+    <string name="font_vt323">VT323</string>
+    <string name="font_custom_name">Custom: %1$s</string>
+    <string name="font_import">Import .ttf</string>
+    <string name="font_restore">Restore bundled font</string>
+    <string name="font_import_success">Font imported</string>
+    <string name="font_import_failed">Could not import that font</string>
+
+    <string name="icon_pack_none">System silhouette</string>
+    <string name="icon_packs_empty">No icon packs installed</string>
 </resources>

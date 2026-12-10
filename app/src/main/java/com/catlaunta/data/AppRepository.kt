@@ -1,111 +1,186 @@
 package com.catlaunta.data
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
+import android.graphics.Typeface
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
-import android.os.Build
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.res.ResourcesCompat
+import com.catlaunta.R
 import com.catlaunta.model.AppInfo
+import com.catlaunta.model.IconPackInfo
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
  * Loads every launchable activity off the main thread. Icons are rendered once
- * to bitmaps and cached. Monochrome mode silhouettes the icon and tints it white.
+ * to bitmaps and cached.
+ *
+ * Resolution order:
+ * 1. selected icon pack drawable (colored, or tinted if requested)
+ * 2. adaptive icon foreground as a tinted silhouette
+ * 3. thin ring with the app initial when the icon is a solid block
  */
 class AppRepository(context: Context) {
 
     private val appContext: Context = context.applicationContext
     private val iconCache = IconCache()
+    private val iconPacks = IconPackRepository(appContext)
+    private val fallbackTypeface: Typeface = runCatching {
+        ResourcesCompat.getFont(appContext, R.font.press_start_2p_regular)
+    }.getOrNull() ?: Typeface.DEFAULT_BOLD
 
-    suspend fun loadApps(monochrome: Boolean): List<AppInfo> = withContext(Dispatchers.Default) {
+    @Volatile
+    private var lastLoadedPack: String? = null
+
+    suspend fun loadApps(style: IconStyle): List<AppInfo> = withContext(Dispatchers.Default) {
+        lastLoadedPack = style.iconPackPackage
         val packageManager = appContext.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
 
         @Suppress("DEPRECATION")
         val resolveInfos = packageManager.queryIntentActivities(intent, 0)
 
-        resolveInfos
-            .filter { it.activityInfo?.packageName != appContext.packageName }
-            .mapNotNull { resolveInfo ->
-                val activityInfo = resolveInfo.activityInfo ?: return@mapNotNull null
-                val packageName = activityInfo.packageName ?: return@mapNotNull null
-                val activityName = activityInfo.name ?: return@mapNotNull null
-                val label = resolveInfo.loadLabel(packageManager)?.toString()
-                    ?.takeIf { it.isNotBlank() }
-                    ?: packageName
+        val result = ArrayList<AppInfo>(resolveInfos.size)
+        for (resolveInfo in resolveInfos) {
+            val activityInfo = resolveInfo.activityInfo ?: continue
+            val packageName = activityInfo.packageName ?: continue
+            val activityName = activityInfo.name ?: continue
+            if (packageName == appContext.packageName) continue
 
-                val icon = loadIcon(packageName, monochrome) {
-                    resolveInfo.loadIcon(packageManager)
-                } ?: return@mapNotNull null
+            val label = resolveInfo.loadLabel(packageManager)?.toString()
+                ?.takeIf { it.isNotBlank() }
+                ?: packageName
 
-                AppInfo(
-                    label = label.trim(),
-                    packageName = packageName,
-                    activityName = activityName,
-                    icon = icon,
-                )
-            }
+            val component = ComponentName(packageName, activityName)
+            val icon = loadIcon(
+                packageName = packageName,
+                activityName = activityName,
+                label = label,
+                component = component,
+                style = style,
+                resolveInfo = resolveInfo,
+            ) ?: continue
+
+            result += AppInfo(
+                label = label.trim(),
+                packageName = packageName,
+                activityName = activityName,
+                icon = icon,
+            )
+        }
+
+        result
             .sortedBy { it.label.lowercase(Locale.ROOT) }
             .distinctBy { it.packageName }
     }
 
+    suspend fun loadIconPacks(): List<IconPackInfo> = iconPacks.loadInstalledPacks()
+
     fun invalidateIcon(packageName: String) {
         iconCache.invalidate(packageName)
+        iconPacks.invalidate(packageName)
+        // A pack update changes the artwork behind every cached app icon.
+        if (packageName == lastLoadedPack) {
+            iconCache.clear()
+        }
     }
 
-    private fun loadIcon(
+    fun invalidateAll() {
+        iconCache.clear()
+        iconPacks.invalidate()
+    }
+
+    private suspend fun loadIcon(
         packageName: String,
-        monochrome: Boolean,
-        loader: () -> Drawable?,
+        activityName: String,
+        label: String,
+        component: ComponentName,
+        style: IconStyle,
+        resolveInfo: android.content.pm.ResolveInfo,
     ): ImageBitmap? {
-        val key = "$packageName|${if (monochrome) "mono" else "color"}"
+        val key = buildString {
+            append(packageName).append('|')
+            append(activityName).append('|')
+            append(style.tintArgb).append('|')
+            append(style.iconPackPackage).append('|')
+            append(style.tintIconPack)
+        }
         iconCache.get(key)?.let { return it }
 
-        val original = loader() ?: return null
-        val processed = if (monochrome) {
-            monochromeBitmap(packageName, original)
+        val packDrawable = iconPacks.drawableFor(style.iconPackPackage, component)
+        val bitmap = if (packDrawable != null) {
+            renderPackIcon(label, packDrawable, style)
         } else {
-            IconCache.rasterize(original)
-        }
-        iconCache.put(key, processed)
-        return processed
+            renderSystemIcon(label, resolveInfo, style)
+        } ?: return null
+
+        val image = IconCache.asImage(bitmap)
+        iconCache.put(key, image)
+        return image
     }
 
-    private fun monochromeBitmap(packageName: String, original: Drawable): ImageBitmap {
-        val source: Drawable = if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            original is AdaptiveIconDrawable
-        ) {
-            runCatching { original.monochrome }.getOrNull() ?: original
+    private fun renderPackIcon(
+        label: String,
+        drawable: Drawable,
+        style: IconStyle,
+    ): Bitmap {
+        val raw = IconCache.rasterize(drawable)
+        if (!IconCache.hasContent(raw)) return fallback(label, style)
+
+        if (!style.tintIconPack) {
+            return IconCache.trimAndFit(raw, paddingFraction = 0.02f)
+        }
+
+        // Tinting needs the glyph, not an adaptive icon's opaque back plate.
+        val tintSource = if (drawable is AdaptiveIconDrawable) {
+            drawable.foreground?.let { IconCache.rasterize(it) } ?: raw
         } else {
-            original
+            raw
+        }
+        if (!IconCache.hasContent(tintSource) || IconCache.isSolidBlock(tintSource)) {
+            return fallback(label, style)
         }
 
-        val size = 192
-        val sourceBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val sourceCanvas = Canvas(sourceBitmap)
-        source.setBounds(0, 0, size, size)
-        source.draw(sourceCanvas)
-
-        val tinted = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(tinted)
-        canvas.drawBitmap(sourceBitmap, 0f, 0f, null)
-        val paint = Paint().apply {
-            color = 0xFFFFFFFF.toInt()
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
-        }
-        canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
-        sourceBitmap.recycle()
-        return tinted.asImageBitmap()
+        return IconCache.tint(
+            IconCache.trimAndFit(tintSource, paddingFraction = 0.03f),
+            style.tintArgb,
+        )
     }
+
+    private fun renderSystemIcon(
+        label: String,
+        resolveInfo: android.content.pm.ResolveInfo,
+        style: IconStyle,
+    ): Bitmap {
+        val icon = runCatching { resolveInfo.loadIcon(appContext.packageManager) }.getOrNull()
+            ?: return fallback(label, style)
+
+        // Using only the foreground is what avoids drawing the adaptive icon's
+        // solid background plate as one big colored block.
+        val source = when (icon) {
+            is AdaptiveIconDrawable -> icon.foreground
+            else -> icon
+        } ?: return fallback(label, style)
+
+        val raw = IconCache.rasterize(source)
+        if (!IconCache.hasContent(raw) || IconCache.isSolidBlock(raw)) {
+            return fallback(label, style)
+        }
+
+        return IconCache.tint(IconCache.trimAndFit(raw), style.tintArgb)
+    }
+
+    private fun fallback(label: String, style: IconStyle): Bitmap =
+        IconCache.fallbackInitial(
+            label = label,
+            tintArgb = style.tintArgb,
+            typeface = fallbackTypeface,
+        )
 }
