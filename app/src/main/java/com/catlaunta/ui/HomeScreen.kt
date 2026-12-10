@@ -2,6 +2,7 @@ package com.catlaunta.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -36,8 +37,10 @@ import androidx.compose.ui.unit.sp
 import com.catlaunta.R
 import com.catlaunta.model.AppInfo
 import com.catlaunta.model.LauncherSettings
+import com.catlaunta.model.MediaState
 import com.catlaunta.ui.components.AllAppsHeader
 import com.catlaunta.ui.components.AppRow
+import com.catlaunta.ui.components.MediaPlayerBlock
 import com.catlaunta.ui.components.FavoritesHint
 import com.catlaunta.ui.components.LetterHeader
 import com.catlaunta.ui.components.RAIL_HOME
@@ -63,11 +66,18 @@ fun HomeScreen(
     apps: List<AppInfo>,
     favoriteApps: List<AppInfo>,
     settings: LauncherSettings,
+    mediaState: MediaState?,
+    notificationPreviews: Map<String, String>,
     isLoading: Boolean,
     onLaunch: (AppInfo) -> Unit,
     onLongPress: (AppInfo) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenMenu: () -> Unit,
+    onMediaPlayPause: () -> Unit,
+    onMediaSkipPrevious: () -> Unit,
+    onMediaSkipNext: () -> Unit,
+    onMediaCycleMode: () -> Unit,
+    onMediaOpenPlayer: () -> Unit,
 ) {
     val palette = LocalLauncherPalette.current
     val listState = rememberLazyListState()
@@ -217,12 +227,30 @@ fun HomeScreen(
             verticalArrangement = Arrangement.Top,
         ) {
             item(key = "clock") {
-                ClockHeader(
-                    settings = settings,
-                    onSearch = onOpenSearch,
-                    onMenu = onOpenMenu,
-                    modifier = Modifier.padding(bottom = 18.dp),
-                )
+                // The player rides inside the clock item so the section-index
+                // math for the alphabet rail (item.index - 1) stays valid.
+                Column {
+                    ClockHeader(
+                        settings = settings,
+                        onSearch = onOpenSearch,
+                        onMenu = onOpenMenu,
+                        modifier = Modifier.padding(
+                            bottom = if (mediaState != null) 24.dp else 36.dp,
+                        ),
+                    )
+                    if (mediaState != null) {
+                        MediaPlayerBlock(
+                            state = mediaState,
+                            onPlayPause = onMediaPlayPause,
+                            onSkipPrevious = onMediaSkipPrevious,
+                            onSkipNext = onMediaSkipNext,
+                            onCycleMode = onMediaCycleMode,
+                            onOpenPlayer = onMediaOpenPlayer,
+                            // 28 (list margin) + 58 = 86dp: aligned with app labels.
+                            modifier = Modifier.padding(start = 58.dp, bottom = 28.dp),
+                        )
+                    }
+                }
             }
 
             items(
@@ -244,6 +272,7 @@ fun HomeScreen(
                         onLongClick = { onLongPress(row.app) },
                         iconSize = 38.dp,
                         labelSize = 18.sp,
+                        notificationPreview = notificationPreviews[row.app.packageName],
                         modifier = Modifier.padding(vertical = 1.dp),
                     )
 

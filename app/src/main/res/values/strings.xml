@@ -64,4 +64,21 @@
 
     <string name="icon_pack_none">System silhouette</string>
     <string name="icon_packs_empty">No icon packs installed</string>
+
+    <string name="notification_listener_label">CatLaunta notifications</string>
+    <string name="settings_now_playing">Now playing &amp; notifications</string>
+    <string name="settings_notification_access_on">Notification access: on</string>
+    <string name="settings_notification_access_off">Notification access: off</string>
+    <string name="settings_notification_access_button">Open notification access settings</string>
+    <string name="settings_notification_access_hint">Required for notification previews on favorites and for the media player. Notification content never leaves this device and is never saved.</string>
+
+    <string name="media_play">Play</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_next">Next</string>
+    <string name="media_previous">Previous</string>
+    <string name="media_shuffle">Shuffle on</string>
+    <string name="media_repeat">Repeat all</string>
+    <string name="media_repeat_one">Repeat one</string>
+    <string name="media_mode">Playback mode</string>
+    <string name="media_open_player">Open player</string>
 </resources>

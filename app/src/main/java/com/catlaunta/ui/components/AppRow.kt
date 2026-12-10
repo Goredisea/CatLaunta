@@ -8,6 +8,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -51,6 +52,7 @@ fun AppRow(
     modifier: Modifier = Modifier,
     iconSize: Dp = 38.dp,
     labelSize: TextUnit = 18.sp,
+    notificationPreview: String? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val palette = LocalLauncherPalette.current
@@ -89,17 +91,43 @@ fun AppRow(
             )
         }
         Spacer(Modifier.width(20.dp))
-        Text(
-            text = app.label,
-            color = palette.text,
-            fontFamily = fonts.body,
-            fontSize = labelSize,
-            lineHeight = labelSize * 1.25f,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = TextStyle(shadow = LauncherShadow),
-            modifier = Modifier.weight(1f),
-        )
+        if (notificationPreview == null) {
+            Text(
+                text = app.label,
+                color = palette.text,
+                fontFamily = fonts.body,
+                fontSize = labelSize,
+                lineHeight = labelSize * 1.25f,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(shadow = LauncherShadow),
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = app.label,
+                    color = palette.text,
+                    fontFamily = fonts.body,
+                    fontSize = labelSize,
+                    lineHeight = labelSize * 1.25f,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(shadow = LauncherShadow),
+                )
+                Text(
+                    text = notificationPreview,
+                    color = palette.text.copy(alpha = 0.75f),
+                    fontFamily = fonts.body,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(shadow = LauncherShadow),
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
         trailing?.invoke(this)
     }
 }

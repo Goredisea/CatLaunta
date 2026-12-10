@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,6 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.catlaunta.model.AppInfo
 import com.catlaunta.model.LauncherSettings
 import com.catlaunta.ui.components.AppActionSheet
@@ -41,6 +45,20 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     val settings by viewModel.settings.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val homeResetTick by viewModel.homeResetTick.collectAsState()
+    val mediaState by viewModel.mediaState.collectAsState()
+    val notificationPreviews by viewModel.notificationPreviews.collectAsState()
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshNotificationAccess()
+                viewModel.refreshMedia()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val visibleApps = remember(apps, hiddenNames) {
         apps.filterNot { it.packageName in hiddenNames }
@@ -135,11 +153,18 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
                 apps = visibleApps,
                 favoriteApps = favoriteApps,
                 settings = settings,
+                mediaState = mediaState,
+                notificationPreviews = notificationPreviews,
                 isLoading = isLoading,
                 onLaunch = ::launchApp,
                 onLongPress = { app -> actionApp = app },
                 onOpenSearch = { searchOpen = true },
                 onOpenMenu = { menuOpen = true },
+                onMediaPlayPause = viewModel::togglePlayPause,
+                onMediaSkipPrevious = viewModel::skipToPrevious,
+                onMediaSkipNext = viewModel::skipToNext,
+                onMediaCycleMode = viewModel::cyclePlaybackMode,
+                onMediaOpenPlayer = viewModel::openMediaPlayer,
             )
         }
 

@@ -10,6 +10,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.ViewModelProvider
 import com.catlaunta.data.AppRepository
+import com.catlaunta.data.MediaRepository
 import com.catlaunta.data.SettingsRepository
 import com.catlaunta.ui.theme.CatLauntaTheme
 
@@ -25,7 +26,11 @@ class SettingsActivity : ComponentActivity() {
 
         val preferences = SettingsRepository(applicationContext)
         val repository = AppRepository(applicationContext)
-        val factory = LauncherViewModelFactory(repository, preferences)
+        val factory = LauncherViewModelFactory(
+            repository,
+            preferences,
+            MediaRepository(applicationContext),
+        )
         val viewModel = ViewModelProvider(this, factory)[LauncherViewModel::class.java]
 
         setContent {

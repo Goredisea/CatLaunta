@@ -44,6 +44,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,6 +58,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -80,6 +84,7 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsState()
     val apps by viewModel.apps.collectAsState()
     val iconPacks by viewModel.iconPacks.collectAsState()
+    val notificationAccess by viewModel.notificationAccessEnabled.collectAsState()
     val hiddenNames by viewModel.hiddenPackageNames.collectAsState()
     val hiddenApps = remember(apps, hiddenNames) {
         apps.filter { it.packageName in hiddenNames }
@@ -121,6 +126,17 @@ fun SettingsScreen(
     }
 
     LaunchedEffect(Unit) { viewModel.refreshIconPacks() }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshNotificationAccess()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     Box(
         modifier = Modifier
@@ -331,6 +347,75 @@ fun SettingsScreen(
                                 it.copy(tintIconPack = !it.tintIconPack)
                             }
                         },
+                    )
+                }
+
+                item(key = "now-playing-header") {
+                    SectionLabel(stringResource(R.string.settings_now_playing))
+                }
+                item(key = "notification-access-status") {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .background(
+                                    if (notificationAccess) palette.accent else palette.tertiary,
+                                    CircleShape,
+                                ),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = stringResource(
+                                if (notificationAccess) {
+                                    R.string.settings_notification_access_on
+                                } else {
+                                    R.string.settings_notification_access_off
+                                },
+                            ),
+                            color = palette.text,
+                            fontSize = 15.5.sp,
+                        )
+                    }
+                }
+                item(key = "notification-access-button") {
+                    Button(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            }.onFailure {
+                                Toast.makeText(
+                                    context,
+                                    "Notification settings unavailable",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.accent,
+                            contentColor = palette.sheet,
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_notification_access_button),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+                item(key = "notification-access-hint") {
+                    Text(
+                        text = stringResource(R.string.settings_notification_access_hint),
+                        color = palette.tertiary,
+                        fontSize = 13.5.sp,
+                        lineHeight = 19.sp,
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                 }
 

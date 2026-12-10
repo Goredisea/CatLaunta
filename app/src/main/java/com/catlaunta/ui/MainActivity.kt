@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import com.catlaunta.data.AppRepository
+import com.catlaunta.data.MediaRepository
 import com.catlaunta.data.PackageChangedReceiver
 import com.catlaunta.data.SettingsRepository
 import com.catlaunta.ui.theme.CatLauntaTheme
@@ -37,7 +38,11 @@ class MainActivity : ComponentActivity() {
 
         val preferences = SettingsRepository(applicationContext)
         val repository = AppRepository(applicationContext)
-        val factory = LauncherViewModelFactory(repository, preferences)
+        val factory = LauncherViewModelFactory(
+            repository,
+            preferences,
+            MediaRepository(applicationContext),
+        )
         viewModel = ViewModelProvider(this, factory)[LauncherViewModel::class.java]
 
         packageReceiver = PackageChangedReceiver { packageName ->

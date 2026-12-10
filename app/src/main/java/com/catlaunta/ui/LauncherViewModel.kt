@@ -5,11 +5,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.catlaunta.data.AppRepository
 import com.catlaunta.data.IconStyle
+import com.catlaunta.data.MediaRepository
+import com.catlaunta.data.NotificationPreviewStore
 import com.catlaunta.data.SettingsRepository
 import com.catlaunta.data.toIconStyle
 import com.catlaunta.model.AppInfo
 import com.catlaunta.model.IconPackInfo
 import com.catlaunta.model.LauncherSettings
+import com.catlaunta.model.MediaState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +30,7 @@ import kotlinx.coroutines.launch
 class LauncherViewModel(
     private val repository: AppRepository,
     private val preferences: SettingsRepository,
+    private val mediaRepository: MediaRepository,
 ) : ViewModel() {
 
     private val _settings = MutableStateFlow(LauncherSettings())
@@ -50,6 +54,17 @@ class LauncherViewModel(
     private val _homeResetTick = MutableStateFlow(0)
     /** Incremented when the system Home intent asks the launcher to reset. */
     val homeResetTick: StateFlow<Int> = _homeResetTick.asStateFlow()
+
+    /** Best active media session, or null when nothing is playing/paused. */
+    val mediaState: StateFlow<MediaState?> = mediaRepository.state
+
+    /** Latest notification preview per package (memory only, never persisted). */
+    val notificationPreviews: StateFlow<Map<String, String>> =
+        NotificationPreviewStore.previews
+
+    private val _notificationAccessEnabled = MutableStateFlow(false)
+    val notificationAccessEnabled: StateFlow<Boolean> =
+        _notificationAccessEnabled.asStateFlow()
 
     val favoriteApps: StateFlow<List<AppInfo>> = combine(
         _apps,
@@ -85,6 +100,36 @@ class LauncherViewModel(
         }
         reload()
         refreshIconPacks()
+        mediaRepository.start()
+        refreshNotificationAccess()
+    }
+
+    /** Re-reads media sessions; call on resume so a fresh session shows up. */
+    fun refreshMedia() {
+        mediaRepository.refresh()
+    }
+
+    /** Re-checks the notification-listener grant (changed in system settings). */
+    fun refreshNotificationAccess() {
+        _notificationAccessEnabled.value = mediaRepository.isNotificationAccessEnabled()
+        if (_notificationAccessEnabled.value) {
+            mediaRepository.refresh()
+        }
+    }
+
+    fun togglePlayPause() = mediaRepository.togglePlayPause()
+
+    fun skipToNext() = mediaRepository.skipToNext()
+
+    fun skipToPrevious() = mediaRepository.skipToPrevious()
+
+    fun cyclePlaybackMode() = mediaRepository.cycleMode()
+
+    fun openMediaPlayer() = mediaRepository.openPlayer()
+
+    override fun onCleared() {
+        mediaRepository.close()
+        super.onCleared()
     }
 
     fun reload() {
@@ -156,11 +201,12 @@ class LauncherViewModel(
 class LauncherViewModelFactory(
     private val repository: AppRepository,
     private val preferences: SettingsRepository,
+    private val mediaRepository: MediaRepository,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(LauncherViewModel::class.java)) {
-            return LauncherViewModel(repository, preferences) as T
+            return LauncherViewModel(repository, preferences, mediaRepository) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }
