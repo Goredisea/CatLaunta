@@ -47,6 +47,7 @@ class IconCache {
         const val ICON_SIZE = 192
         private const val DISPLAY_ICON_DP = 38f
         private const val INITIAL_STROKE_DP = 1.5f
+        private const val OUTLINE_RADIUS_FRACTION = 0.021f
 
         /** Draws any drawable into a square bitmap with transparent padding. */
         fun rasterize(drawable: Drawable, sizePx: Int = ICON_SIZE): Bitmap {
@@ -55,6 +56,35 @@ class IconCache {
             drawable.setBounds(0, 0, sizePx, sizePx)
             drawable.draw(canvas)
             return bitmap
+        }
+
+        /**
+         * Niagara Outline rendering: keeps only the morphological contour of
+         * the (already fitted) silhouette, repainted in [colorArgb] with a
+         * transparent interior. At the 192px icon size the radius below makes
+         * the stroke about 8px wide, i.e. ~1.6dp at the 38dp display size.
+         */
+        fun outline(source: Bitmap, colorArgb: Int): Bitmap {
+            val pixels = IntArray(source.width * source.height)
+            source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
+            val radius = (source.width * OUTLINE_RADIUS_FRACTION)
+                .toInt()
+                .coerceIn(2, 8)
+            val mask = IconAnalysis.outlineAlpha(pixels, source.width, source.height, radius)
+            val tinted = Bitmap.createBitmap(
+                source.width,
+                source.height,
+                Bitmap.Config.ARGB_8888,
+            )
+            if (mask.size == pixels.size) {
+                val rgb = colorArgb and 0x00FFFFFF
+                val outlined = IntArray(pixels.size) { index ->
+                    val alpha = mask[index]
+                    if (alpha == 0) 0 else rgb or (alpha shl 24)
+                }
+                tinted.setPixels(outlined, 0, source.width, 0, 0, source.width, source.height)
+            }
+            return tinted
         }
 
         fun tint(source: Bitmap, colorArgb: Int): Bitmap {

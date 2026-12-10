@@ -90,7 +90,8 @@ app/src/main/java/com/catlaunta/
     │   ├── AppRow.kt
     │   ├── WaveAlphabetRail.kt
     │   ├── AppActionSheet.kt
-    │   └── HomeMenuSheet.kt
+    │   ├── WidgetMenuSheet.kt
+    │   └── DimSlider.kt
     └── theme/Theme.kt
 ```
 

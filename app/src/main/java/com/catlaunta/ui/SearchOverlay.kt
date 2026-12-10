@@ -51,7 +51,7 @@ import com.catlaunta.R
 import com.catlaunta.model.AppInfo
 import com.catlaunta.ui.components.AllAppsHeader
 import com.catlaunta.ui.components.AppRow
-import com.catlaunta.ui.theme.LauncherShadow
+import com.catlaunta.ui.theme.LocalLauncherShadow
 import com.catlaunta.ui.theme.LocalLauncherFonts
 import com.catlaunta.ui.theme.LocalLauncherPalette
 
@@ -64,6 +64,7 @@ import com.catlaunta.ui.theme.LocalLauncherPalette
 fun SearchOverlay(
     apps: List<AppInfo>,
     favoriteApps: List<AppInfo>,
+    uiScale: Float = 1f,
     onClose: () -> Unit,
     onLaunch: (AppInfo) -> Unit,
     onLongPress: (AppInfo) -> Unit,
@@ -106,7 +107,7 @@ fun SearchOverlay(
                         color = palette.text,
                         fontFamily = fonts.body,
                         fontSize = 18.sp,
-                        shadow = LauncherShadow,
+                        shadow = LocalLauncherShadow.current,
                     ),
                     cursorBrush = SolidColor(palette.accent),
                     modifier = Modifier
@@ -191,7 +192,7 @@ fun SearchOverlay(
                                 app = app,
                                 onClick = { onLaunch(app) },
                                 onLongClick = { onLongPress(app) },
-                                iconSize = 38.dp,
+                                iconSize = (38f * uiScale).dp,
                                 labelSize = 18.sp,
                             )
                         }
@@ -204,7 +205,7 @@ fun SearchOverlay(
                             app = app,
                             onClick = { onLaunch(app) },
                             onLongClick = { onLongPress(app) },
-                            iconSize = 38.dp,
+                            iconSize = (38f * uiScale).dp,
                             labelSize = 18.sp,
                         )
                     }

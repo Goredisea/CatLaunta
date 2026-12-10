@@ -7,21 +7,11 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.text.format.DateFormat
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -31,36 +21,39 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.catlaunta.model.ClockStyle
 import com.catlaunta.model.LauncherSettings
-import com.catlaunta.ui.theme.LauncherShadow
 import com.catlaunta.ui.theme.LocalLauncherFonts
 import com.catlaunta.ui.theme.LocalLauncherPalette
+import com.catlaunta.ui.theme.LocalLauncherShadow
 import java.util.Date
 import kotlinx.coroutines.delay
 
 /**
- * The top of the home list: a large pixel clock plus one compact date/battery
- * line and two small actions that stay out of the way. It scrolls away with
- * the rest of the list.
+ * The top of the home list: a large clock plus one compact date/battery line.
+ * The header is deliberately clean — a short tap opens search and a
+ * long-press anywhere on it opens the widget menu. It scrolls away with the
+ * rest of the list.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ClockHeader(
     settings: LauncherSettings,
     onSearch: () -> Unit,
-    onMenu: () -> Unit,
+    onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val palette = LocalLauncherPalette.current
     val fonts = LocalLauncherFonts.current
+    val textShadow = LocalLauncherShadow.current
     val use24Hour = settings.clock24h ?: DateFormat.is24HourFormat(context)
 
     var now by remember { mutableStateOf(Date()) }
@@ -115,89 +108,50 @@ fun ClockHeader(
         showBattery = settings.showBattery,
     )
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .combinedClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onSearch,
-                        onLongClick = onMenu,
-                    ),
-            ) {
-                if (settings.showClock) {
-                    Text(
-                        text = ClockFormatter.formatTime(now, use24Hour),
-                        color = palette.text,
-                        fontFamily = fonts.clock,
-                        fontSize = 38.sp,
-                        lineHeight = 46.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Clip,
-                        style = TextStyle(shadow = LauncherShadow),
-                    )
-                }
-                if (subtitle.isNotEmpty()) {
-                    Text(
-                        text = subtitle,
-                        color = palette.secondary,
-                        fontFamily = fonts.body,
-                        fontSize = 15.sp,
-                        lineHeight = 20.sp,
-                        maxLines = 1,
-                        style = TextStyle(shadow = LauncherShadow),
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-            }
-
-            Row(verticalAlignment = Alignment.Top) {
-                HeaderGlyphButton(
-                    onClick = onSearch,
-                    contentDescription = "Search apps",
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = null,
-                        modifier = Modifier.size(21.dp),
-                        tint = palette.secondary,
-                    )
-                }
-                HeaderGlyphButton(
-                    onClick = onMenu,
-                    contentDescription = "Launcher menu",
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.MoreVert,
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp),
-                        tint = palette.secondary,
-                    )
-                }
-            }
-        }
+    val (clockSize, clockLine) = when (settings.clockStyle) {
+        ClockStyle.PIXEL_8BIT -> 38.sp to 46.sp
+        ClockStyle.PIXEL_LEGIBLE -> 42.sp to 48.sp
+        ClockStyle.MINIMAL -> 54.sp to 60.sp
     }
-}
 
-@Composable
-private fun HeaderGlyphButton(
-    onClick: () -> Unit,
-    contentDescription: String,
-    content: @Composable () -> Unit,
-) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier
-            .size(40.dp)
-            .background(LocalLauncherPalette.current.glass, CircleShape),
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onSearch,
+                onLongClick = onLongPress,
+            ),
     ) {
-        Box(contentAlignment = Alignment.Center) { content() }
+        if (settings.showClock) {
+            Text(
+                text = ClockFormatter.formatTime(now, use24Hour),
+                color = palette.text,
+                fontFamily = fonts.clock,
+                fontSize = clockSize,
+                lineHeight = clockLine,
+                fontWeight = if (settings.clockStyle == ClockStyle.MINIMAL) {
+                    FontWeight.Light
+                } else {
+                    FontWeight.Normal
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Clip,
+                style = TextStyle(shadow = textShadow),
+            )
+        }
+        if (subtitle.isNotEmpty()) {
+            Text(
+                text = subtitle,
+                color = palette.secondary,
+                fontFamily = fonts.body,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                maxLines = 1,
+                style = TextStyle(shadow = textShadow),
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
     }
 }

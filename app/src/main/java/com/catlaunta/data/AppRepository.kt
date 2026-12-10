@@ -8,12 +8,14 @@ import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
+import android.os.Build
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.res.ResourcesCompat
 import com.catlaunta.R
 import com.catlaunta.model.AppInfo
 import com.catlaunta.model.IconPackInfo
+import com.catlaunta.model.IconStyleMode
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,9 +25,10 @@ import kotlinx.coroutines.withContext
  * to bitmaps and cached.
  *
  * Resolution order:
- * 1. selected icon pack drawable (colored, or tinted if requested)
- * 2. adaptive icon foreground as a tinted silhouette
- * 3. thin ring with the app initial when the icon is a solid block
+ * 1. selected icon pack drawable (colored, or restyled by mode if tinted)
+ * 2. system icon in the selected mode: outline contour (default), filled
+ *    silhouette, or the original colored icon
+ * 3. thin ring with the app initial when the silhouette is a solid block
  */
 class AppRepository(context: Context) {
 
@@ -110,6 +113,7 @@ class AppRepository(context: Context) {
             append(activityName).append('|')
             append(style.tintArgb).append('|')
             append(style.iconPackPackage).append('|')
+            append(style.mode.name).append('|')
             append(style.tintIconPack)
         }
         iconCache.get(key)?.let { return it }
@@ -134,7 +138,8 @@ class AppRepository(context: Context) {
         val raw = IconCache.rasterize(drawable)
         if (!IconCache.hasContent(raw)) return fallback(label, style)
 
-        if (!style.tintIconPack) {
+        // Without tinting, the pack's own artwork wins over the base mode.
+        if (!style.tintIconPack || style.mode == IconStyleMode.ORIGINAL) {
             return IconCache.trimAndFit(raw, paddingFraction = 0.02f)
         }
 
@@ -148,10 +153,12 @@ class AppRepository(context: Context) {
             return fallback(label, style)
         }
 
-        return IconCache.tint(
-            IconCache.trimAndFit(tintSource, paddingFraction = 0.03f),
-            style.tintArgb,
-        )
+        val fitted = IconCache.trimAndFit(tintSource, paddingFraction = 0.03f)
+        return when (style.mode) {
+            IconStyleMode.OUTLINE -> IconCache.outline(fitted, style.tintArgb)
+            IconStyleMode.FILLED, IconStyleMode.ORIGINAL ->
+                IconCache.tint(fitted, style.tintArgb)
+        }
     }
 
     private fun renderSystemIcon(
@@ -162,19 +169,46 @@ class AppRepository(context: Context) {
         val icon = runCatching { resolveInfo.loadIcon(appContext.packageManager) }.getOrNull()
             ?: return fallback(label, style)
 
+        if (style.mode == IconStyleMode.ORIGINAL) {
+            // The full icon, background plate included: the user explicitly
+            // asked for the system's own colors.
+            val raw = IconCache.rasterize(icon)
+            if (!IconCache.hasContent(raw)) return fallback(label, style)
+            return IconCache.trimAndFit(raw, paddingFraction = 0.02f)
+        }
+
         // Using only the foreground is what avoids drawing the adaptive icon's
-        // solid background plate as one big colored block.
-        val source = when (icon) {
-            is AdaptiveIconDrawable -> icon.foreground
-            else -> icon
-        } ?: return fallback(label, style)
+        // solid background plate as one big colored block. The monochrome
+        // layer (API 33+) is preferred when it is a clean glyph: it is the
+        // layer the system itself designed for tinted silhouettes/outlines.
+        val source = outlineSource(icon) ?: return fallback(label, style)
 
         val raw = IconCache.rasterize(source)
         if (!IconCache.hasContent(raw) || IconCache.isSolidBlock(raw)) {
             return fallback(label, style)
         }
 
-        return IconCache.tint(IconCache.trimAndFit(raw), style.tintArgb)
+        val fitted = IconCache.trimAndFit(raw)
+        return when (style.mode) {
+            IconStyleMode.OUTLINE -> IconCache.outline(fitted, style.tintArgb)
+            IconStyleMode.FILLED, IconStyleMode.ORIGINAL ->
+                IconCache.tint(fitted, style.tintArgb)
+        }
+    }
+
+    private fun outlineSource(icon: Drawable): Drawable? {
+        if (icon !is AdaptiveIconDrawable) return icon
+        val monochrome = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching { icon.monochrome }.getOrNull()
+        } else {
+            null
+        }
+        val candidates = listOfNotNull(monochrome, icon.foreground)
+        candidates.firstOrNull { candidate ->
+            val raw = IconCache.rasterize(candidate)
+            IconCache.hasContent(raw) && !IconCache.isSolidBlock(raw)
+        }?.let { return it }
+        return icon.foreground
     }
 
     private fun fallback(label: String, style: IconStyle): Bitmap =

@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.catlaunta.model.AppInfo
-import com.catlaunta.ui.theme.LauncherShadow
+import com.catlaunta.ui.theme.LocalLauncherShadow
 import com.catlaunta.ui.theme.LocalLauncherFonts
 import com.catlaunta.ui.theme.LocalLauncherPalette
 
@@ -100,7 +100,7 @@ fun AppRow(
                 lineHeight = labelSize * 1.25f,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = TextStyle(shadow = LauncherShadow),
+                style = TextStyle(shadow = LocalLauncherShadow.current),
                 modifier = Modifier.weight(1f),
             )
         } else {
@@ -113,7 +113,7 @@ fun AppRow(
                     lineHeight = labelSize * 1.25f,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(shadow = LauncherShadow),
+                    style = TextStyle(shadow = LocalLauncherShadow.current),
                 )
                 Text(
                     text = notificationPreview,
@@ -123,7 +123,7 @@ fun AppRow(
                     lineHeight = 17.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(shadow = LauncherShadow),
+                    style = TextStyle(shadow = LocalLauncherShadow.current),
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
@@ -147,7 +147,7 @@ fun LetterHeader(
         fontSize = 13.sp,
         lineHeight = 16.sp,
         letterSpacing = 1.2.sp,
-        style = TextStyle(shadow = LauncherShadow),
+        style = TextStyle(shadow = LocalLauncherShadow.current),
         modifier = modifier.padding(top = 20.dp, bottom = 4.dp),
     )
 }
@@ -172,7 +172,7 @@ fun AllAppsHeader(
             fontFamily = fonts.body,
             fontSize = 12.sp,
             letterSpacing = 1.4.sp,
-            style = TextStyle(shadow = LauncherShadow),
+            style = TextStyle(shadow = LocalLauncherShadow.current),
         )
     }
 }
@@ -196,7 +196,7 @@ fun FavoritesHint(
             fontFamily = fonts.body,
             fontSize = 15.sp,
             lineHeight = 20.sp,
-            style = TextStyle(shadow = LauncherShadow),
+            style = TextStyle(shadow = LocalLauncherShadow.current),
         )
     }
 }

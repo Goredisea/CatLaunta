@@ -72,7 +72,7 @@ fun HomeScreen(
     onLaunch: (AppInfo) -> Unit,
     onLongPress: (AppInfo) -> Unit,
     onOpenSearch: () -> Unit,
-    onOpenMenu: () -> Unit,
+    onLongPressClock: () -> Unit,
     onMediaPlayPause: () -> Unit,
     onMediaSkipPrevious: () -> Unit,
     onMediaSkipNext: () -> Unit,
@@ -229,16 +229,17 @@ fun HomeScreen(
             item(key = "clock") {
                 // The player rides inside the clock item so the section-index
                 // math for the alphabet rail (item.index - 1) stays valid.
+                val mediaVisible = mediaState != null && settings.showMediaWidget
                 Column {
                     ClockHeader(
                         settings = settings,
                         onSearch = onOpenSearch,
-                        onMenu = onOpenMenu,
+                        onLongPress = onLongPressClock,
                         modifier = Modifier.padding(
-                            bottom = if (mediaState != null) 24.dp else 36.dp,
+                            bottom = if (mediaVisible) 24.dp else 36.dp,
                         ),
                     )
-                    if (mediaState != null) {
+                    if (mediaVisible) {
                         MediaPlayerBlock(
                             state = mediaState,
                             onPlayPause = onMediaPlayPause,
@@ -270,7 +271,7 @@ fun HomeScreen(
                         app = row.app,
                         onClick = { onLaunch(row.app) },
                         onLongClick = { onLongPress(row.app) },
-                        iconSize = 38.dp,
+                        iconSize = (38f * settings.uiScale).dp,
                         labelSize = 18.sp,
                         notificationPreview = notificationPreviews[row.app.packageName],
                         modifier = Modifier.padding(vertical = 1.dp),
@@ -280,7 +281,7 @@ fun HomeScreen(
                         app = row.app,
                         onClick = { onLaunch(row.app) },
                         onLongClick = { onLongPress(row.app) },
-                        iconSize = 38.dp,
+                        iconSize = (38f * settings.uiScale).dp,
                         labelSize = 18.sp,
                     )
 

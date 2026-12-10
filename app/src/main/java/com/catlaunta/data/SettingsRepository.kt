@@ -11,7 +11,9 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.catlaunta.model.ClockStyle
 import com.catlaunta.model.FontPreset
+import com.catlaunta.model.IconStyleMode
 import com.catlaunta.model.LauncherColorPreset
 import com.catlaunta.model.LauncherSettings
 import java.io.IOException
@@ -89,10 +91,19 @@ class SettingsRepository(context: Context) {
             showDate = this[SHOW_DATE_KEY] ?: defaults.showDate,
             showBattery = this[SHOW_BATTERY_KEY] ?: defaults.showBattery,
             clock24h = if (contains(CLOCK_24H_KEY)) this[CLOCK_24H_KEY] else null,
+            clockStyle = this[CLOCK_STYLE_KEY]
+                ?.let { name -> ClockStyle.entries.firstOrNull { it.name == name } }
+                ?: defaults.clockStyle,
+            showMediaWidget = this[SHOW_MEDIA_WIDGET_KEY] ?: defaults.showMediaWidget,
+            textShadowEnabled = this[TEXT_SHADOW_KEY] ?: defaults.textShadowEnabled,
+            uiScale = (this[UI_SCALE_KEY] ?: defaults.uiScale).coerceIn(0.85f, 1.3f),
             textColorPreset = this[TEXT_COLOR_KEY]
                 ?.let { name -> LauncherColorPreset.entries.firstOrNull { it.name == name } }
                 ?: defaults.textColorPreset,
             iconPackPackage = this[ICON_PACK_KEY]?.takeIf { it.isNotBlank() },
+            iconStyleMode = this[ICON_STYLE_MODE_KEY]
+                ?.let { name -> IconStyleMode.entries.firstOrNull { it.name == name } }
+                ?: defaults.iconStyleMode,
             tintIconPack = this[TINT_ICON_PACK_KEY] ?: defaults.tintIconPack,
             fontPreset = this[FONT_PRESET_KEY]
                 ?.let { name -> FontPreset.entries.firstOrNull { it.name == name } }
@@ -108,9 +119,14 @@ class SettingsRepository(context: Context) {
         this[SHOW_DATE_KEY] = settings.showDate
         this[SHOW_BATTERY_KEY] = settings.showBattery
         settings.clock24h?.let { this[CLOCK_24H_KEY] = it } ?: remove(CLOCK_24H_KEY)
+        this[CLOCK_STYLE_KEY] = settings.clockStyle.name
+        this[SHOW_MEDIA_WIDGET_KEY] = settings.showMediaWidget
+        this[TEXT_SHADOW_KEY] = settings.textShadowEnabled
+        this[UI_SCALE_KEY] = settings.uiScale.coerceIn(0.85f, 1.3f)
 
         this[TEXT_COLOR_KEY] = settings.textColorPreset.name
         settings.iconPackPackage?.let { this[ICON_PACK_KEY] = it } ?: remove(ICON_PACK_KEY)
+        this[ICON_STYLE_MODE_KEY] = settings.iconStyleMode.name
         this[TINT_ICON_PACK_KEY] = settings.tintIconPack
         this[FONT_PRESET_KEY] = settings.fontPreset.name
         settings.customFontFileName
@@ -130,8 +146,13 @@ class SettingsRepository(context: Context) {
         val SHOW_DATE_KEY = booleanPreferencesKey("showDate")
         val SHOW_BATTERY_KEY = booleanPreferencesKey("showBattery")
         val CLOCK_24H_KEY = booleanPreferencesKey("clock24h")
+        val CLOCK_STYLE_KEY = stringPreferencesKey("clockStyle")
+        val SHOW_MEDIA_WIDGET_KEY = booleanPreferencesKey("showMediaWidget")
+        val TEXT_SHADOW_KEY = booleanPreferencesKey("textShadowEnabled")
+        val UI_SCALE_KEY = floatPreferencesKey("uiScale")
         val TEXT_COLOR_KEY = stringPreferencesKey("textColorPreset")
         val ICON_PACK_KEY = stringPreferencesKey("iconPackPackage")
+        val ICON_STYLE_MODE_KEY = stringPreferencesKey("iconStyleMode")
         val TINT_ICON_PACK_KEY = booleanPreferencesKey("tintIconPack")
         val FONT_PRESET_KEY = stringPreferencesKey("fontPreset")
         val CUSTOM_FONT_FILE_KEY = stringPreferencesKey("customFontFileName")

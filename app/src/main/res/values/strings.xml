@@ -32,7 +32,7 @@
     <string name="hidden_apps">Hidden apps</string>
     <string name="hidden_apps_empty">No hidden apps</string>
 
-    <string name="settings_title">Settings</string>
+    <string name="settings_title">CatLaunta settings</string>
     <string name="settings_clock">Clock</string>
     <string name="settings_show_clock">Show clock</string>
     <string name="settings_show_date">Show date</string>
@@ -81,4 +81,43 @@
     <string name="media_repeat_one">Repeat one</string>
     <string name="media_mode">Playback mode</string>
     <string name="media_open_player">Open player</string>
+
+    <string name="settings_visual_editor">Visual editor</string>
+    <string name="settings_visual_editor_hint">Icons, typography, colors and wallpaper dim</string>
+    <string name="visual_tab_icons">Icons</string>
+    <string name="visual_tab_font">Aa</string>
+    <string name="visual_tab_colors">Colors</string>
+    <string name="settings_icon_style">Icon style</string>
+    <string name="icon_style_outline">Outline</string>
+    <string name="icon_style_filled">Filled silhouette</string>
+    <string name="icon_style_original">Original</string>
+    <string name="icon_style_hint">A selected icon pack replaces the system style unless “Tint icon pack” is on, in which case the pack glyph is drawn in the style above.</string>
+    <string name="font_press_start">Press Start 2P</string>
+
+    <string name="settings_themes">Themes</string>
+    <string name="settings_themes_subtitle">Personalize icons, clock, font and colors</string>
+    <string name="settings_favorites_apps">Favorites &amp; Apps</string>
+    <string name="settings_favorites_apps_subtitle">Order favorites, hidden apps</string>
+    <string name="settings_notifications_media">Notifications &amp; Media</string>
+    <string name="settings_notifications_media_subtitle">Player and inline previews</string>
+    <string name="settings_advanced">Advanced</string>
+    <string name="settings_advanced_subtitle">Default launcher, version</string>
+    <string name="settings_change_wallpaper">Change wallpaper</string>
+
+    <string name="widget_menu_title">CatLaunta widget</string>
+    <string name="widget_clock_style">Clock style</string>
+    <string name="widget_show_media">Show Media Widget</string>
+    <string name="widget_show_battery">Show Battery Percentage</string>
+    <string name="widget_wallpaper_dim">Wallpaper dim</string>
+
+    <string name="editor_save">Save theme</string>
+    <string name="editor_discard">Discard changes</string>
+    <string name="editor_tab_clock">Clock</string>
+    <string name="editor_tab_more">More</string>
+    <string name="editor_clock_pixel8">Pixel 8-bit</string>
+    <string name="editor_clock_legible">Pixel legible</string>
+    <string name="editor_clock_minimal">Minimal</string>
+    <string name="editor_text_shadow">Text shadow</string>
+    <string name="editor_ui_scale">Interface scale</string>
+    <string name="editor_preview_no_wallpaper">Can\'t Show Wallpaper</string>
 </resources>

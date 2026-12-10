@@ -45,6 +45,10 @@ class LauncherViewModel(
     private val _iconPacks = MutableStateFlow<List<IconPackInfo>>(emptyList())
     val iconPacks: StateFlow<List<IconPackInfo>> = _iconPacks.asStateFlow()
 
+    /** Icons rendered with a Theme Editor draft style, for the live preview. */
+    private val _previewApps = MutableStateFlow<List<AppInfo>>(emptyList())
+    val previewApps: StateFlow<List<AppInfo>> = _previewApps.asStateFlow()
+
     private val _favoritePackageNames = MutableStateFlow<List<String>>(emptyList())
     val favoritePackageNames: StateFlow<List<String>> = _favoritePackageNames.asStateFlow()
 
@@ -78,6 +82,7 @@ class LauncherViewModel(
 
     private var reloadJob: Job? = null
     private var iconPackJob: Job? = null
+    private var previewJob: Job? = null
     private var lastIconStyle: IconStyle = _settings.value.toIconStyle()
 
     init {
@@ -140,6 +145,17 @@ class LauncherViewModel(
             val loaded = runCatching { repository.loadApps(style) }.getOrDefault(_apps.value)
             _apps.value = loaded
             _isLoading.value = false
+        }
+    }
+
+    suspend fun initialSettings(): LauncherSettings = preferences.currentSettings()
+
+    /** Renders every app icon with [style] (Theme Editor draft) off the main thread. */
+    fun refreshPreviewIcons(style: IconStyle) {
+        previewJob?.cancel()
+        previewJob = viewModelScope.launch {
+            val loaded = runCatching { repository.loadApps(style) }.getOrDefault(emptyList())
+            _previewApps.value = loaded
         }
     }
 

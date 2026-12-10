@@ -4,5 +4,6 @@ package com.catlaunta.model
 enum class FontPreset {
     PIXELIFY,
     VT323,
+    PRESS_START_2P,
     CUSTOM,
 }

@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.sp
 import com.catlaunta.R
 import com.catlaunta.data.MediaModeCycle
 import com.catlaunta.model.MediaState
-import com.catlaunta.ui.theme.LauncherShadow
+import com.catlaunta.ui.theme.LocalLauncherShadow
 import com.catlaunta.ui.theme.LocalLauncherFonts
 import com.catlaunta.ui.theme.LocalLauncherPalette
 
@@ -79,7 +79,7 @@ fun MediaPlayerBlock(
             lineHeight = 22.sp,
             maxLines = 1,
             overflow = TextOverflow.Clip,
-            style = TextStyle(shadow = LauncherShadow),
+            style = TextStyle(shadow = LocalLauncherShadow.current),
             modifier = Modifier.basicMarquee(),
         )
         if (state.subtitle.isNotBlank()) {
@@ -92,7 +92,7 @@ fun MediaPlayerBlock(
                 lineHeight = 17.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Clip,
-                style = TextStyle(shadow = LauncherShadow),
+                style = TextStyle(shadow = LocalLauncherShadow.current),
                 modifier = Modifier.basicMarquee(),
             )
         }

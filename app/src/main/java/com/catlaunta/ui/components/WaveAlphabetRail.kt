@@ -38,7 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.catlaunta.ui.theme.LauncherShadow
+import com.catlaunta.ui.theme.LocalLauncherShadow
 import com.catlaunta.ui.theme.LocalLauncherFonts
 import com.catlaunta.ui.theme.LocalLauncherPalette
 import kotlin.math.exp
@@ -147,7 +147,7 @@ fun WaveAlphabetRail(
                         fontSize = 10.sp,
                         lineHeight = 11.sp,
                         fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Medium,
-                        style = TextStyle(shadow = LauncherShadow),
+                        style = TextStyle(shadow = LocalLauncherShadow.current),
                     )
                 }
             }
@@ -176,7 +176,7 @@ fun WaveAlphabetRail(
                     fontFamily = fonts.body,
                     fontSize = if (entries[activeIndex] == RAIL_HOME) 16.sp else 15.sp,
                     fontWeight = FontWeight.Bold,
-                    style = TextStyle(shadow = LauncherShadow),
+                    style = TextStyle(shadow = LocalLauncherShadow.current),
                 )
             }
         }

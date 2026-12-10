@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import com.catlaunta.R
+import com.catlaunta.model.ClockStyle
 import com.catlaunta.model.FontPreset
 import com.catlaunta.model.LauncherSettings
 import java.io.File
@@ -28,6 +29,12 @@ data class LauncherFonts(
             clock = FontFamily(Font(R.font.press_start_2p_regular)),
             body = FontFamily(Font(R.font.vt323_regular)),
         )
+
+        /** Press Start 2P also as body font (the Aa tab choice). */
+        val PressStart = LauncherFonts(
+            clock = FontFamily(Font(R.font.press_start_2p_regular)),
+            body = FontFamily(Font(R.font.press_start_2p_regular)),
+        )
     }
 }
 
@@ -38,6 +45,7 @@ fun rememberLauncherFonts(settings: LauncherSettings): LauncherFonts {
     val context = LocalContext.current
     return remember(
         settings.fontPreset,
+        settings.clockStyle,
         settings.customFontFileName,
         settings.customFontDisplayName,
     ) {
@@ -46,23 +54,30 @@ fun rememberLauncherFonts(settings: LauncherSettings): LauncherFonts {
 }
 
 fun resolveLauncherFonts(context: Context, settings: LauncherSettings): LauncherFonts {
-    if (settings.fontPreset == FontPreset.CUSTOM) {
-        val file = settings.customFontFileName
+    // A custom import becomes both clock and body, whatever the style says.
+    val customFamily = if (settings.fontPreset == FontPreset.CUSTOM) {
+        settings.customFontFileName
             ?.takeIf { it.isNotBlank() }
             ?.let { File(File(context.filesDir, "fonts"), it) }
-        if (file != null && file.isFile && file.length() > 0L) {
-            val font = runCatching { Font(file) }.getOrNull()
-            if (font != null) {
-                val family = FontFamily(font)
-                return LauncherFonts(clock = family, body = family)
-            }
-        }
-        // A missing or broken import falls back to the bundled pixel font.
-        return LauncherFonts.Pixel
+            ?.takeIf { it.isFile && it.length() > 0L }
+            ?.let { file -> runCatching { FontFamily(Font(file)) }.getOrNull() }
+    } else {
+        null
+    }
+    if (customFamily != null) {
+        return LauncherFonts(clock = customFamily, body = customFamily)
     }
 
-    return when (settings.fontPreset) {
-        FontPreset.VT323 -> LauncherFonts.Alternative
-        else -> LauncherFonts.Pixel
+    val body = when (settings.fontPreset) {
+        FontPreset.VT323 -> FontFamily(Font(R.font.vt323_regular))
+        FontPreset.PRESS_START_2P -> FontFamily(Font(R.font.press_start_2p_regular))
+        // PIXELIFY, and a missing/broken custom import: bundled pixel font.
+        else -> FontFamily(Font(R.font.pixelify_sans))
     }
+    val clock = when (settings.clockStyle) {
+        ClockStyle.MINIMAL -> FontFamily.Default
+        ClockStyle.PIXEL_LEGIBLE -> FontFamily(Font(R.font.pixelify_sans))
+        ClockStyle.PIXEL_8BIT -> FontFamily(Font(R.font.press_start_2p_regular))
+    }
+    return LauncherFonts(clock = clock, body = body)
 }

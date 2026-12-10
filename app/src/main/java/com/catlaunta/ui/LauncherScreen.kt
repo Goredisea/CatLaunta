@@ -27,7 +27,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.catlaunta.model.AppInfo
 import com.catlaunta.model.LauncherSettings
 import com.catlaunta.ui.components.AppActionSheet
-import com.catlaunta.ui.components.HomeMenuSheet
+import com.catlaunta.ui.components.WidgetMenuSheet
 import com.catlaunta.ui.theme.LocalLauncherPalette
 
 /**
@@ -67,6 +67,8 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     var searchOpen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var favoritesEditorOpen by remember { mutableStateOf(false) }
+    var themeEditorOpen by remember { mutableStateOf(false) }
+    var themeEditorTab by remember { mutableStateOf(EditorTab.CLOCK) }
     var actionApp by remember { mutableStateOf<AppInfo?>(null) }
 
     LaunchedEffect(homeResetTick) {
@@ -74,6 +76,7 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
             searchOpen = false
             menuOpen = false
             favoritesEditorOpen = false
+            themeEditorOpen = false
             actionApp = null
         }
     }
@@ -113,25 +116,14 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
         }
     }
 
-    fun openWallpaper() {
-        menuOpen = false
-        runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_SET_WALLPAPER)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }.onFailure {
-            Toast.makeText(context, "No wallpaper app found", Toast.LENGTH_SHORT).show()
-        }
-    }
-
     fun openSettings() {
         menuOpen = false
         context.startActivity(Intent(context, SettingsActivity::class.java))
     }
 
-    BackHandler(enabled = searchOpen || favoritesEditorOpen) {
+    BackHandler(enabled = searchOpen || favoritesEditorOpen || themeEditorOpen) {
         when {
+            themeEditorOpen -> themeEditorOpen = false
             searchOpen -> searchOpen = false
             favoritesEditorOpen -> favoritesEditorOpen = false
         }
@@ -140,7 +132,13 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     Box(modifier = Modifier.fillMaxSize()) {
         ScrimBackground(settings)
 
-        if (favoritesEditorOpen) {
+        if (themeEditorOpen) {
+            ThemeEditorScreen(
+                viewModel = viewModel,
+                initialTab = themeEditorTab,
+                onClose = { themeEditorOpen = false },
+            )
+        } else if (favoritesEditorOpen) {
             FavoritesEditorScreen(
                 apps = visibleApps,
                 favoriteApps = favoriteApps,
@@ -159,7 +157,7 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
                 onLaunch = ::launchApp,
                 onLongPress = { app -> actionApp = app },
                 onOpenSearch = { searchOpen = true },
-                onOpenMenu = { menuOpen = true },
+                onLongPressClock = { menuOpen = true },
                 onMediaPlayPause = viewModel::togglePlayPause,
                 onMediaSkipPrevious = viewModel::skipToPrevious,
                 onMediaSkipNext = viewModel::skipToNext,
@@ -172,6 +170,7 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
             SearchOverlay(
                 apps = visibleApps,
                 favoriteApps = favoriteApps,
+                uiScale = settings.uiScale,
                 onClose = { searchOpen = false },
                 onLaunch = ::launchApp,
                 onLongPress = { app ->
@@ -199,17 +198,27 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
         }
 
         if (menuOpen) {
-            HomeMenuSheet(
+            WidgetMenuSheet(
+                settings = settings,
                 onDismiss = { menuOpen = false },
-                onSearch = {
+                onClockStyle = {
                     menuOpen = false
-                    searchOpen = true
+                    themeEditorTab = EditorTab.CLOCK
+                    themeEditorOpen = true
+                },
+                onMediaWidgetChange = { enabled ->
+                    viewModel.updateSettings { it.copy(showMediaWidget = enabled) }
+                },
+                onBatteryChange = { enabled ->
+                    viewModel.updateSettings { it.copy(showBattery = enabled) }
+                },
+                onDimChangeFinished = { newDim ->
+                    viewModel.updateSettings { it.copy(dim = newDim) }
                 },
                 onFavorites = {
                     menuOpen = false
                     favoritesEditorOpen = true
                 },
-                onWallpaper = ::openWallpaper,
                 onSettings = ::openSettings,
             )
         }

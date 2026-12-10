@@ -12,8 +12,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import com.catlaunta.model.LauncherColorPreset
 import com.catlaunta.model.LauncherSettings
@@ -48,7 +50,7 @@ fun launcherPalette(preset: LauncherColorPreset): LauncherPalette {
         secondary = text.copy(alpha = 0.82f),
         tertiary = text.copy(alpha = 0.58f),
         scrim = Color.Black,
-        sheet = Color(0xFF14181E),
+        sheet = Color(0xFF0E101A),
         sheetBorder = text.copy(alpha = 0.18f),
         accent = text,
         rowPressed = text.copy(alpha = 0.10f),
@@ -60,6 +62,9 @@ fun launcherPalette(preset: LauncherColorPreset): LauncherPalette {
 val LocalLauncherPalette = staticCompositionLocalOf {
     launcherPalette(LauncherColorPreset.CREAM)
 }
+
+/** Global text shadow, or null when the user turned shadows off (More tab). */
+val LocalLauncherShadow = staticCompositionLocalOf<Shadow?> { LauncherShadow }
 
 @Composable
 fun CatLauntaTheme(
@@ -73,7 +78,7 @@ fun CatLauntaTheme(
 
     val base = TextStyle(
         fontFamily = fonts.body,
-        shadow = LauncherShadow,
+        shadow = if (settings.textShadowEnabled) LauncherShadow else null,
     )
     val typography = Typography(
         displayLarge = base.copy(fontSize = 38.sp, lineHeight = 46.sp, fontWeight = FontWeight.Normal),
@@ -104,6 +109,7 @@ fun CatLauntaTheme(
         onSurfaceVariant = palette.secondary,
     )
 
+    val density = LocalDensity.current
     MaterialTheme(
         colorScheme = scheme,
         typography = typography,
@@ -111,6 +117,8 @@ fun CatLauntaTheme(
         CompositionLocalProvider(
             LocalLauncherPalette provides palette,
             LocalLauncherFonts provides fonts,
+            LocalLauncherShadow provides if (settings.textShadowEnabled) LauncherShadow else null,
+            LocalDensity provides Density(density.density, settings.uiScale),
             LocalTextStyle provides typography.bodyLarge,
         ) {
             content()
