@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UTILITIES: wrench outline. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M20.5,4.5 A5,5 0 0,0 14,11 L7.2,17.8 A2.4,2.4 0 0,0 10.6,21.2 L17.4,14.4 A5,5 0 0,0 20.5,4.5 Z M14.5,4.5 L19.5,9.5"
+        android:strokeWidth="1.8" android:fillColor="@android:color/transparent"
+        android:strokeColor="#EFE5C3" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

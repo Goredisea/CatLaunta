@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Common apps (Paso 5): folder outline. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M3,6 L9,6 L11,9 L21,9 L21,18 L3,18 Z"
+        android:strokeWidth="1.8" android:fillColor="@android:color/transparent"
+        android:strokeColor="#EFE5C3" android:strokeLineJoin="round" />
+    <path android:pathData="M3,12 L21,12"
+        android:strokeWidth="1.5" android:fillColor="@android:color/transparent"
+        android:strokeColor="#EFE5C3" />
+</vector>

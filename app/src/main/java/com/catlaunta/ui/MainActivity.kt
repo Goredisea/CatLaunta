@@ -1,45 +1,69 @@
 package com.catlaunta.ui
 
+import android.appwidget.AppWidgetHost
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import com.catlaunta.data.AppRepository
+import com.catlaunta.data.CatLauntaPreferences
+import com.catlaunta.data.MusicRepository
 import com.catlaunta.data.PackageChangedReceiver
 import com.catlaunta.ui.theme.CatLauntaTheme
+import kotlinx.coroutines.launch
 
 /**
  * Launcher entry point: declared as HOME in the manifest (singleTask,
  * clearTaskOnLaunch) so it appears in the system "Home app" picker.
  *
- * Owns the dynamic package receiver: registered in onStart and unregistered
- * in onStop, so package installs/removals refresh the list while we are
- * visible and no receiver leaks while stopped.
+ * Owns the dynamically registered package receiver (onStart/onStop) and the
+ * AppWidgetHost (startListening/stopListening with the same lifecycle).
+ * Manual wiring only: repositories are built here and handed to the
+ * ViewModel through its factory (no DI framework).
  */
 class MainActivity : ComponentActivity() {
 
     private lateinit var viewModel: LauncherViewModel
     private lateinit var packageReceiver: PackageChangedReceiver
+    private lateinit var widgetHost: AppWidgetHost
     private var receiverRegistered = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Manual wiring (no DI framework, per AGENTS.md).
-        val repository = AppRepository(applicationContext)
-        val factory = LauncherViewModelFactory(repository)
+        val preferences = CatLauntaPreferences(applicationContext)
+        val repository = AppRepository(
+            context = applicationContext,
+            categoryOverridesProvider = { preferences.currentCategoryOverrides() },
+        )
+        val musicRepository = MusicRepository(applicationContext)
+        val factory = LauncherViewModelFactory(repository, preferences, musicRepository)
         viewModel = ViewModelProvider(this, factory)[LauncherViewModel::class.java]
 
         packageReceiver = PackageChangedReceiver { packageName ->
             viewModel.onPackageChanged(packageName)
         }
 
+        widgetHost = AppWidgetHost(applicationContext, WIDGET_HOST_ID)
+
+        // Paso 6: ask for notification-listener access once, not on every launch.
+        lifecycleScope.launch {
+            if (preferences.consumeNotificationAccessRequest()) {
+                runCatching {
+                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                }
+            }
+        }
+
         setContent {
             CatLauntaTheme {
                 // No opaque background here: the system wallpaper shows through.
-                LauncherScreen(viewModel)
+                LauncherScreen(viewModel, widgetHost)
             }
         }
     }
@@ -47,10 +71,13 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         registerPackageReceiver()
+        runCatching { widgetHost.startListening() }
+        viewModel.refreshMusicSessions()
     }
 
     override fun onStop() {
         unregisterPackageReceiver()
+        runCatching { widgetHost.stopListening() }
         super.onStop()
     }
 
@@ -71,5 +98,9 @@ class MainActivity : ComponentActivity() {
         if (!receiverRegistered) return
         runCatching { unregisterReceiver(packageReceiver) }
         receiverRegistered = false
+    }
+
+    private companion object {
+        const val WIDGET_HOST_ID = 1024
     }
 }

@@ -2,4 +2,41 @@
 <resources>
     <string name="app_name">CatLaunta</string>
     <string name="loading_apps">Loading apps…</string>
+
+    <!-- Categories (Paso 2/3) -->
+    <string name="category_games">Games</string>
+    <string name="category_utilities">Utilities</string>
+    <string name="category_internet">Internet</string>
+    <string name="category_system">System</string>
+    <string name="category_multimedia">Multimedia</string>
+    <string name="category_other">Other</string>
+
+    <!-- Home / favourites (Paso 3) -->
+    <string name="edit_favourites">Edit favourites</string>
+    <string name="done">Done</string>
+    <string name="favourites_max">Maximum of 8 favourites</string>
+    <string name="add_favourite_hint">Long-press to choose favourites</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="remove">Remove</string>
+    <string name="add">Add</string>
+    <string name="all_apps">All apps</string>
+
+    <!-- Music (Paso 6) -->
+    <string name="music_unknown_title">Unknown title</string>
+    <string name="music_unknown">Unknown</string>
+    <string name="music_shuffle">Shuffle</string>
+    <string name="music_previous">Previous</string>
+    <string name="music_play">Play</string>
+    <string name="music_pause">Pause</string>
+    <string name="music_next">Next</string>
+    <string name="music_repeat">Repeat</string>
+    <string name="notification_access">Allow notification access</string>
+
+    <!-- Widgets (Paso 7) -->
+    <string name="widgets">Widgets</string>
+    <string name="add_widget">Add widget</string>
+    <string name="pick_widget">Pick a widget</string>
+    <string name="cancel">Cancel</string>
+    <string name="widget_unavailable">Widget unavailable</string>
 </resources>

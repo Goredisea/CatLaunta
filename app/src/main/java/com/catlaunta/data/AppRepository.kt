@@ -8,18 +8,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Loads launchable apps with PackageManager, off the main thread.
+ * Loads launchable apps with PackageManager, off the main thread, resolves
+ * their category (Paso 2) and their final icon (Paso 5).
  *
- * Paso 1 scope: flat list of every activity answering ACTION_MAIN +
- * CATEGORY_LAUNCHER, sorted by label. Categorization is Paso 2, so
- * [AppInfo.category] stays at its provisional default here.
+ * Manual category overrides are read through [categoryOverridesProvider] on
+ * every load, so a change made from the UI takes effect on the next refresh.
  */
 class AppRepository(
     context: Context,
     private val iconCache: IconCache = IconCache(),
+    private val categoryOverridesProvider: suspend () -> Map<String, com.catlaunta.model.Category> = { emptyMap() },
 ) {
 
     private val appContext: Context = context.applicationContext
+    private val iconProcessor = IconProcessor(appContext)
 
     suspend fun loadApps(): List<AppInfo> = withContext(Dispatchers.Default) {
         val packageManager = appContext.packageManager
@@ -29,6 +31,7 @@ class AppRepository(
         // exists since API 33; the int overload still works on all levels.
         @Suppress("DEPRECATION")
         val resolveInfos = packageManager.queryIntentActivities(intent, 0)
+        val overrides = runCatching { categoryOverridesProvider() }.getOrDefault(emptyMap())
 
         resolveInfos
             .mapNotNull { resolveInfo ->
@@ -38,7 +41,13 @@ class AppRepository(
                 val label = resolveInfo.loadLabel(packageManager)?.toString()
                     ?.takeIf { it.isNotBlank() }
                     ?: packageName
-                val icon = loadIcon(packageName) {
+
+                // ApplicationInfo.category exists since API 26 (= minSdk), safe to read.
+                val androidCategory = activityInfo.applicationInfo?.category
+                    ?: CategoryResolver.ANDROID_CATEGORY_UNDEFINED
+                val category = CategoryResolver.resolve(androidCategory, packageName, overrides)
+
+                val icon = loadIcon(packageName, category) {
                     resolveInfo.loadIcon(packageManager)
                 } ?: return@mapNotNull null
 
@@ -47,6 +56,7 @@ class AppRepository(
                     icon = icon,
                     packageName = packageName,
                     activityName = activityName,
+                    category = category,
                 )
             }
             .sortedBy { it.label.lowercase(Locale.ROOT) }
@@ -56,10 +66,15 @@ class AppRepository(
         iconCache.invalidate(packageName)
     }
 
-    private fun loadIcon(packageName: String, loader: () -> android.graphics.drawable.Drawable?): android.graphics.drawable.Drawable? {
+    private fun loadIcon(
+        packageName: String,
+        category: com.catlaunta.model.Category,
+        loader: () -> android.graphics.drawable.Drawable?,
+    ): android.graphics.drawable.Drawable? {
         iconCache.get(packageName)?.let { return it }
-        val icon = loader() ?: return null
-        iconCache.put(packageName, icon)
-        return icon
+        val original = loader() ?: return null
+        val processed = iconProcessor.process(packageName, category, original)
+        iconCache.put(packageName, processed)
+        return processed
     }
 }
