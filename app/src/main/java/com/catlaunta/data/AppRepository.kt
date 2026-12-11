@@ -34,6 +34,8 @@ class AppRepository(context: Context) {
 
     private val appContext: Context = context.applicationContext
     private val iconCache = IconCache()
+    private val diskIcons = DiskIconCache(appContext)
+    private val indexCache = AppIndexCache(appContext)
     private val iconPacks = IconPackRepository(appContext)
     private val fallbackTypeface: Typeface = runCatching {
         ResourcesCompat.getFont(appContext, R.font.pixelar_regular)
@@ -42,8 +44,87 @@ class AppRepository(context: Context) {
     @Volatile
     private var lastLoadedPack: String? = null
 
+    private data class QueriedApp(
+        val meta: CachedAppMeta,
+        val resolveInfo: android.content.pm.ResolveInfo,
+    )
+
+    /** Full PackageManager sync: metadata + rendered icons, disk caches updated. */
     suspend fun loadApps(style: IconStyle): List<AppInfo> = withContext(Dispatchers.Default) {
         lastLoadedPack = style.iconPackPackage
+        val queried = queryLauncherApps()
+        // Persist the index only when the catalog actually changed.
+        indexCache.writeIfChanged(queried.map { it.meta })
+
+        val packageManager = appContext.packageManager
+        queried.map { queriedApp ->
+            val meta = queriedApp.meta
+            // One corrupt app icon must never lose the rest of the list.
+            val icon = runCatching {
+                loadIcon(meta, style) {
+                    runCatching { queriedApp.resolveInfo.loadIcon(packageManager) }.getOrNull()
+                }
+            }.getOrNull() ?: IconCache.asImage(fallback(meta.label, style))
+            meta.toAppInfo(icon)
+        }
+    }
+
+    /**
+     * Instant first frame from the disk caches only (apps index + rendered
+     * icons), no PackageManager scan. Null on a cold cache. The caller
+     * publishes this immediately and then runs [loadApps] to sync.
+     */
+    suspend fun loadCachedApps(style: IconStyle): List<AppInfo>? = withContext(Dispatchers.Default) {
+        lastLoadedPack = style.iconPackPackage
+        val metas = indexCache.read() ?: return@withContext null
+        if (metas.isEmpty()) return@withContext null
+        val packageManager = appContext.packageManager
+        metas.map { meta ->
+            val icon = runCatching {
+                loadIcon(meta, style) {
+                    val component = ComponentName(meta.packageName, meta.activityName)
+                    runCatching { packageManager.getActivityIcon(component) }.getOrNull()
+                }
+            }.getOrNull() ?: IconCache.asImage(fallback(meta.label, style))
+            meta.toAppInfo(icon)
+        }
+    }
+
+    /**
+     * Warms the in-memory icon cache from disk (rendering only on a miss),
+     * favorites first so Home is paint-ready, then the rest of the catalog
+     * for scroll / alphabet scrub.
+     */
+    suspend fun prewarmIcons(style: IconStyle, favoritePackages: List<String>) {
+        withContext(Dispatchers.Default) {
+            val metas = indexCache.read() ?: return@withContext
+            val byPackage = metas.associateBy { it.packageName }
+            val ordered = favoritePackages.mapNotNull { byPackage[it] } +
+                metas.filter { it.packageName !in favoritePackages.toSet() }
+            val packageManager = appContext.packageManager
+            ordered.forEach { meta ->
+                runCatching {
+                    loadIcon(meta, style) {
+                        val component = ComponentName(meta.packageName, meta.activityName)
+                        runCatching { packageManager.getActivityIcon(component) }.getOrNull()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun CachedAppMeta.toAppInfo(icon: ImageBitmap): AppInfo = AppInfo(
+        label = label,
+        packageName = packageName,
+        activityName = activityName,
+        icon = icon,
+        category = category,
+        firstInstallTime = firstInstallTime,
+        lastUpdateTime = lastUpdateTime,
+        normalizedLabel = normalizedLabel,
+    )
+
+    private fun queryLauncherApps(): List<QueriedApp> {
         val packageManager = appContext.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
 
@@ -52,7 +133,7 @@ class AppRepository(context: Context) {
             packageManager.queryIntentActivities(intent, 0)
         }.getOrDefault(emptyList())
 
-        val result = ArrayList<AppInfo>(resolveInfos.size)
+        val result = ArrayList<QueriedApp>(resolveInfos.size)
         for (resolveInfo in resolveInfos) {
             val activityInfo = resolveInfo.activityInfo ?: continue
             val packageName = activityInfo.packageName ?: continue
@@ -64,39 +145,31 @@ class AppRepository(context: Context) {
                 ?.takeIf { it.isNotBlank() }
                 ?: packageName
 
-            val component = ComponentName(packageName, activityName)
-            // One corrupt app icon must never lose the rest of the list.
-            val icon = runCatching {
-                loadIcon(
-                    packageName = packageName,
-                    activityName = activityName,
-                    label = label,
-                    component = component,
-                    style = style,
-                    resolveInfo = resolveInfo,
-                )
-            }.getOrNull() ?: IconCache.asImage(fallback(label, style))
-
             val appInfoFlags = runCatching {
                 packageManager.getApplicationInfo(packageName, 0)
             }.getOrNull()
             val category = appInfoFlags?.category ?: -1
-            val firstInstallTime = runCatching {
-                packageManager.getPackageInfo(packageName, 0).firstInstallTime
-            }.getOrDefault(0L)
-            result += AppInfo(
-                label = label.trim(),
-                packageName = packageName,
-                activityName = activityName,
-                icon = icon,
-                category = category,
-                firstInstallTime = firstInstallTime,
+            val packageInfo = runCatching {
+                packageManager.getPackageInfo(packageName, 0)
+            }.getOrNull()
+            val trimmed = label.trim()
+            result += QueriedApp(
+                meta = CachedAppMeta(
+                    packageName = packageName,
+                    activityName = activityName,
+                    label = trimmed,
+                    normalizedLabel = SearchRanker.normalize(trimmed),
+                    category = category,
+                    firstInstallTime = packageInfo?.firstInstallTime ?: 0L,
+                    lastUpdateTime = packageInfo?.lastUpdateTime ?: 0L,
+                ),
+                resolveInfo = resolveInfo,
             )
         }
 
-        result
-            .sortedBy { it.label.lowercase(Locale.ROOT) }
-            .distinctBy { it.packageName }
+        return result
+            .sortedBy { it.meta.label.lowercase(Locale.ROOT) }
+            .distinctBy { it.meta.packageName }
     }
 
     suspend fun loadIconPacks(): List<IconPackInfo> = iconPacks.loadInstalledPacks()
@@ -130,29 +203,36 @@ class AppRepository(context: Context) {
 
     fun invalidateIcon(packageName: String) {
         iconCache.invalidate(packageName)
+        diskIcons.invalidate(packageName)
         iconPacks.invalidate(packageName)
         // A pack update changes the artwork behind every cached app icon.
         if (packageName == lastLoadedPack) {
             iconCache.clear()
+            diskIcons.clear()
         }
     }
 
     fun invalidateAll() {
         iconCache.clear()
+        diskIcons.clear()
         iconPacks.invalidate()
     }
 
+    /**
+     * Icon lookup chain: memory LRU -> disk PNG -> render. [systemIcon] is
+     * only invoked on the render path, so cache hits never touch the
+     * PackageManager nor any icon-pack parsing.
+     */
     private suspend fun loadIcon(
-        packageName: String,
-        activityName: String,
-        label: String,
-        component: ComponentName,
+        meta: CachedAppMeta,
         style: IconStyle,
-        resolveInfo: android.content.pm.ResolveInfo,
+        systemIcon: () -> Drawable?,
     ): ImageBitmap? {
+        val packageName = meta.packageName
+        val label = meta.label
         val key = buildString {
             append(packageName).append('|')
-            append(activityName).append('|')
+            append(meta.activityName).append('|')
             append(style.tintArgb).append('|')
             append(style.iconPackPackage).append('|')
             append(style.mode.name).append('|')
@@ -160,34 +240,40 @@ class AppRepository(context: Context) {
             append(style.iconOverrides[packageName] ?: "auto")
         }
         iconCache.get(key)?.let { return it }
-
-        val override = style.iconOverrides[packageName]
-        if (override == "letter") {
-            val image = IconCache.asImage(fallback(label, style))
+        diskIcons.get(key)?.let { bitmap ->
+            val image = IconCache.asImage(bitmap)
             iconCache.put(key, image)
             return image
         }
-        val effectiveStyle = when (override) {
-            "original" -> style.copy(mode = IconStyleMode.ORIGINAL)
-            "arcticons" -> style.copy(
-                iconPackPackage = arcticonsPackage(style) ?: style.iconPackPackage,
-            )
-            else -> style
-        }
-        val packDrawable = iconPacks.drawableFor(effectiveStyle.iconPackPackage, component)
-        val bitmap = if (packDrawable != null) {
-            renderPackIcon(label, packDrawable, effectiveStyle)
-        } else if (effectiveStyle.iconPackPackage != null) {
-            // Pack selected but this app is not covered by it: only a clean
-            // native monochrome layer may be drawn; otherwise the letter
-            // glyph fallback (never a filled foreground blob).
-            renderUncoveredWithPack(label, resolveInfo, effectiveStyle)
+
+        val override = style.iconOverrides[packageName]
+        val bitmap: Bitmap = if (override == "letter") {
+            fallback(label, style)
         } else {
-            renderSystemIcon(label, resolveInfo, effectiveStyle)
-        } ?: return null
+            val effectiveStyle = when (override) {
+                "original" -> style.copy(mode = IconStyleMode.ORIGINAL)
+                "arcticons" -> style.copy(
+                    iconPackPackage = arcticonsPackage(style) ?: style.iconPackPackage,
+                )
+                else -> style
+            }
+            val component = ComponentName(packageName, meta.activityName)
+            val packDrawable = iconPacks.drawableFor(effectiveStyle.iconPackPackage, component)
+            if (packDrawable != null) {
+                renderPackIcon(label, packDrawable, effectiveStyle)
+            } else if (effectiveStyle.iconPackPackage != null) {
+                // Pack selected but this app is not covered by it: only a clean
+                // native monochrome layer may be drawn; otherwise the letter
+                // glyph fallback (never a filled foreground blob).
+                renderUncoveredWithPack(label, systemIcon, effectiveStyle)
+            } else {
+                renderSystemIcon(label, systemIcon, effectiveStyle)
+            }
+        }
 
         val image = IconCache.asImage(bitmap)
         iconCache.put(key, image)
+        diskIcons.put(key, bitmap)
         return image
     }
 
@@ -234,11 +320,10 @@ class AppRepository(context: Context) {
 
     private fun renderUncoveredWithPack(
         label: String,
-        resolveInfo: android.content.pm.ResolveInfo,
+        systemIcon: () -> Drawable?,
         style: IconStyle,
     ): Bitmap {
-        val icon = runCatching { resolveInfo.loadIcon(appContext.packageManager) }.getOrNull()
-            ?: return fallback(label, style)
+        val icon = systemIcon() ?: return fallback(label, style)
         val monochrome = if (icon is AdaptiveIconDrawable &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         ) {
@@ -261,11 +346,10 @@ class AppRepository(context: Context) {
 
     private fun renderSystemIcon(
         label: String,
-        resolveInfo: android.content.pm.ResolveInfo,
+        systemIcon: () -> Drawable?,
         style: IconStyle,
     ): Bitmap {
-        val icon = runCatching { resolveInfo.loadIcon(appContext.packageManager) }.getOrNull()
-            ?: return fallback(label, style)
+        val icon = systemIcon() ?: return fallback(label, style)
 
         if (style.mode == IconStyleMode.ORIGINAL) {
             // The full icon, background plate included: the user explicitly

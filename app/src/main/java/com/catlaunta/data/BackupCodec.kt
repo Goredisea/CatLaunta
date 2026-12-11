@@ -212,7 +212,7 @@ object BackupCodec {
     }
 }
 
-private object JsonWriter {
+internal object JsonWriter {
     fun write(value: Any?): String = buildString { appendValue(value) }
 
     private fun StringBuilder.appendValue(value: Any?) {
@@ -265,7 +265,7 @@ private object JsonWriter {
     }
 }
 
-private class JsonParser(private val text: String) {
+internal class JsonParser(private val text: String) {
     private var index = 0
 
     fun parseValue(): Any? {

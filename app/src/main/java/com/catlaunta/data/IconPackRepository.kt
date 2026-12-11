@@ -8,6 +8,7 @@ import android.content.res.Resources
 import android.graphics.drawable.Drawable
 import android.util.Xml
 import com.catlaunta.model.IconPackInfo
+import java.io.File
 import java.io.InputStream
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -88,10 +89,51 @@ class IconPackRepository(context: Context) {
             packCache[packageName]?.takeIf { it.lastUpdateTime == version }
         }?.let { return@withContext it }
 
+        // Disk level: the parsed appfilter map for this exact pack version.
+        // Only a lastUpdateTime change (pack updated) invalidates it.
+        val fromDisk = runCatching { loadPackFromDisk(packageName, version) }.getOrNull()
+        if (fromDisk != null) {
+            synchronized(lock) { packCache[packageName] = fromDisk }
+            return@withContext fromDisk
+        }
+
         val loaded = runCatching { loadPack(packageName, version) }.getOrNull()
             ?: return@withContext null
+        runCatching { savePackToDisk(packageName, version, loaded.drawables) }
         synchronized(lock) { packCache[packageName] = loaded }
         loaded
+    }
+
+    private fun indexFile(packageName: String): File {
+        val dir = File(appContext.cacheDir, "iconpacks").apply { mkdirs() }
+        val safe = packageName.map { c ->
+            if (c.isLetterOrDigit() || c == '.' || c == '_' || c == '-') c else '_'
+        }.joinToString("")
+        return File(dir, "$safe.json")
+    }
+
+    private fun loadPackFromDisk(packageName: String, version: Long): PackData? {
+        val file = indexFile(packageName)
+        if (!file.exists()) return null
+        val cached = IconPackIndexCodec.decode(file.readText()) ?: return null
+        if (cached.packageName != packageName || cached.lastUpdateTime != version) return null
+        if (cached.drawables.isEmpty()) return null
+        val packContext = appContext.createPackageContext(packageName, 0)
+        return PackData(
+            resources = packContext.resources,
+            drawables = cached.drawables,
+            lastUpdateTime = version,
+        )
+    }
+
+    private fun savePackToDisk(packageName: String, version: Long, drawables: Map<String, String>) {
+        val file = indexFile(packageName)
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        tmp.writeText(IconPackIndexCodec.encode(packageName, version, drawables))
+        if (!tmp.renameTo(file)) {
+            file.writeText(IconPackIndexCodec.encode(packageName, version, drawables))
+            tmp.delete()
+        }
     }
 
     private fun loadPack(packageName: String, version: Long): PackData? {
@@ -196,5 +238,43 @@ class IconPackRepository(context: Context) {
             "com.anddoes.launcher.THEME",
         )
         const val MAX_ENTRIES = 20_000
+    }
+}
+
+/** Parsed appfilter snapshot persisted per pack version (see disk cache). */
+internal data class IconPackIndex(
+    val packageName: String,
+    val lastUpdateTime: Long,
+    val drawables: Map<String, String>,
+)
+
+/** Pure JSON codec for [IconPackIndex] (unit-testable). */
+internal object IconPackIndexCodec {
+
+    fun encode(packageName: String, lastUpdateTime: Long, drawables: Map<String, String>): String =
+        JsonWriter.write(
+            linkedMapOf<String, Any?>(
+                "package" to packageName,
+                "lastUpdateTime" to lastUpdateTime,
+                "drawables" to drawables,
+            ),
+        )
+
+    fun decode(json: String?): IconPackIndex? {
+        if (json.isNullOrBlank()) return null
+        val parsed = runCatching { JsonParser(json).parseValue() }.getOrNull() as? Map<*, *>
+            ?: return null
+        @Suppress("UNCHECKED_CAST")
+        val root = parsed as Map<String, Any?>
+        val pkg = (root["package"] as? String)?.takeIf { it.isNotBlank() } ?: return null
+        val version = (root["lastUpdateTime"] as? Number)?.toLong() ?: return null
+        @Suppress("UNCHECKED_CAST")
+        val raw = root["drawables"] as? Map<String, Any?> ?: return null
+        val drawables = raw.entries.mapNotNull { (k, v) ->
+            val ks = (k as? String)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val vs = (v as? String)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            ks to vs
+        }.toMap()
+        return IconPackIndex(pkg, version, drawables)
     }
 }

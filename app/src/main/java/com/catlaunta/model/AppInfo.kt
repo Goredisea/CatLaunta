@@ -1,8 +1,10 @@
 package com.catlaunta.model
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 
 /** A launchable app as resolved from PackageManager. */
+@Immutable
 data class AppInfo(
     val label: String,
     val packageName: String,
@@ -12,6 +14,10 @@ data class AppInfo(
     val category: Int = -1,
     /** Package install time (epoch ms), 0 when unknown. */
     val firstInstallTime: Long = 0L,
+    /** Package last-update time (epoch ms), 0 when unknown; cache key. */
+    val lastUpdateTime: Long = 0L,
+    /** SearchRanker-normalized label, precomputed by the index cache. */
+    val normalizedLabel: String = "",
 ) {
     val key: String get() = "$packageName/$activityName"
 

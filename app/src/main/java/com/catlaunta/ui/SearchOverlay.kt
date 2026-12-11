@@ -75,6 +75,7 @@ import com.catlaunta.R
 import com.catlaunta.data.Calculator
 import com.catlaunta.data.ContactHit
 import com.catlaunta.data.ContactSearcher
+import com.catlaunta.data.SearchIndex
 import com.catlaunta.data.SearchRanker
 import com.catlaunta.model.AppInfo
 import com.catlaunta.model.LauncherSettings
@@ -159,8 +160,11 @@ fun SearchOverlay(
     } else {
         null
     }
-    val ranked = remember(apps, query) {
-        if (query.isBlank()) emptyList() else SearchRanker.rankApps(apps, query)
+    // Normalized labels are indexed once per catalog version; each keystroke
+    // then only does string compares (no Normalizer work on the main thread).
+    val searchIndex = remember(apps) { SearchIndex.fromApps(apps) }
+    val ranked = remember(searchIndex, query) {
+        if (query.isBlank()) emptyList() else searchIndex.rank(query)
     }
     val sections = remember(apps, recentPackages, searchCounts, settings.smartSuggestionsEnabled) {
         SearchRanker.buildSuggestions(apps, recentPackages, searchCounts, settings.smartSuggestionsEnabled)
@@ -265,7 +269,7 @@ fun SearchOverlay(
             ) {
                 if (showSmart) {
                     sections.forEach { section ->
-                        items(section.apps, key = { "sug:${section.reasonKey}:${it.key}" }) { app ->
+                        items(section.apps, key = { "sug:${section.reasonKey}:${it.key}" }, contentType = { "search-suggestion" }) { app ->
                             SearchResultRow(
                                 modifier = Modifier.animateItem(),
                                 title = app.label,
@@ -289,7 +293,7 @@ fun SearchOverlay(
                         item(key = "favorites-header") {
                             AllAppsHeader(text = stringResource(R.string.favorites))
                         }
-                        items(favoriteApps, key = { "fav:${it.key}" }) { app ->
+                        items(favoriteApps, key = { "fav:${it.key}" }, contentType = { "search-favorite" }) { app ->
                             SearchResultRow(
                                 modifier = Modifier.animateItem(),
                                 title = app.label,
@@ -311,7 +315,7 @@ fun SearchOverlay(
                             AllAppsHeader(text = stringResource(R.string.all_apps))
                         }
                     }
-                    items(apps, key = { "result:${it.key}" }) { app ->
+                    items(apps, key = { "result:${it.key}" }, contentType = { "search-result" }) { app ->
                         SearchResultRow(
                                 modifier = Modifier.animateItem(),
                             title = app.label,
@@ -358,7 +362,7 @@ fun SearchOverlay(
                             )
                         }
                     }
-                    items(ranked, key = { "result:${it.key}" }) { app ->
+                    items(ranked, key = { "result:${it.key}" }, contentType = { "search-result" }) { app ->
                         SearchResultRow(
                                 modifier = Modifier.animateItem(),
                             title = app.label,
@@ -376,7 +380,7 @@ fun SearchOverlay(
                             onLongClick = { onLongPress(app) },
                         )
                     }
-                    items(contactHits, key = { "contact:${it.number}" }) { contact ->
+                    items(contactHits, key = { "contact:${it.number}" }, contentType = { "search-contact" }) { contact ->
                         SearchResultRow(
                                 modifier = Modifier.animateItem(),
                             title = contact.name,

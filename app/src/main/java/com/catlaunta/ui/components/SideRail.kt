@@ -276,8 +276,8 @@ private fun WaveRail(
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var lastIndex = -1
                         var driftState = driftPx
+                        var scrubbingNotified = false
                         active = true
-                        currentOnScrubbingChanged(true)
                         try {
                             var change = down
                             while (true) {
@@ -297,6 +297,14 @@ private fun WaveRail(
                                     activeIndex = index
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     currentOnSelect(entries[index])
+                                    // Notify scrubbing only after the first
+                                    // selection so the caller isolates that
+                                    // letter in the same frame (no flash of
+                                    // the full catalog on touch-down).
+                                    if (!scrubbingNotified) {
+                                        scrubbingNotified = true
+                                        currentOnScrubbingChanged(true)
+                                    }
                                 }
                                 change.consume()
                                 val next = awaitPointerEvent().changes

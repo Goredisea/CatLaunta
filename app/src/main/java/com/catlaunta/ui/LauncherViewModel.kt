@@ -230,8 +230,23 @@ class LauncherViewModel(
     fun reload() {
         reloadJob?.cancel()
         reloadJob = viewModelScope.launch {
-            _isLoading.value = true
             val style = _settings.value.toIconStyle().copy(iconOverrides = _appIconOverrides.value)
+            // Phase 1: disk caches only (apps index + rendered icons) so the
+            // catalog is on screen immediately, with no empty state.
+            val cached = runCatching { repository.loadCachedApps(style) }.getOrNull()
+            if (!cached.isNullOrEmpty()) {
+                _apps.value = cached
+                _isLoading.value = false
+            } else {
+                _isLoading.value = true
+            }
+            // Pre-warm the memory icon cache (favorites first) so Home/drawer
+            // scrolling and the alphabet wave are smooth from the first frame.
+            runCatching {
+                repository.prewarmIcons(style, _favoritePackageNames.value)
+            }
+            // Phase 2: PackageManager sync; rewrites the disk index only if
+            // the catalog changed (install / uninstall / update).
             val loaded = runCatching { repository.loadApps(style) }.getOrDefault(_apps.value)
             _apps.value = loaded
             _isLoading.value = false

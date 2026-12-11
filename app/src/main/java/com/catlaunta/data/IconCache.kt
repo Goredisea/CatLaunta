@@ -11,17 +11,21 @@ import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 
 /**
- * Rasterizes app icons once and keeps the resulting bitmaps in an LRU cache.
- * Rendering happens off the main thread; all cache access is synchronized.
+ * Rasterizes app icons once and keeps the resulting bitmaps in an LRU cache
+ * sized in bytes (up to 32 MB, keyed by the composite style key built in
+ * AppRepository). Rendering happens off the main thread; all cache access
+ * is synchronized.
  */
 class IconCache {
 
     private val lock = Any()
-    private val cache = object : LruCache<String, ImageBitmap>(MAX_ENTRIES) {
-        override fun sizeOf(key: String, value: ImageBitmap): Int = 1
+    private val cache = object : LruCache<String, ImageBitmap>(MAX_KB) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int =
+            (value.asAndroidBitmap().byteCount / 1024).coerceAtLeast(1)
     }
 
     fun get(key: String): ImageBitmap? = synchronized(lock) { cache.get(key) }
@@ -43,7 +47,9 @@ class IconCache {
     }
 
     companion object {
-        private const val MAX_ENTRIES = 256
+        /** 1/8 of heap, capped at 32 MB, expressed in KB for LruCache. */
+        private val MAX_KB: Int = (Runtime.getRuntime().maxMemory() / 8 / 1024)
+            .coerceIn(8 * 1024L, 32 * 1024L).toInt()
         const val ICON_SIZE = 192
         private const val DISPLAY_ICON_DP = 38f
         private const val INITIAL_STROKE_DP = 1.5f

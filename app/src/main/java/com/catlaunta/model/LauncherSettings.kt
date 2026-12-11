@@ -1,9 +1,12 @@
 package com.catlaunta.model
 
+import androidx.compose.runtime.Immutable
+
 /**
  * Everything the home screen needs to draw itself. Defaults match the retro
  * pixel look: cream text-on-wallpaper, pixel clock and silhouetted icons.
  */
+@Immutable
 data class LauncherSettings(
     val showClock: Boolean = true,
     val showDate: Boolean = true,

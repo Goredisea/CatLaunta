@@ -31,7 +31,11 @@ object SearchRanker {
 
     /** Sorts matches by relevance; non-matches are dropped. */
     fun rankApps(apps: List<AppInfo>, rawQuery: String): List<AppInfo> =
-        rank(apps, labelOf = { it.label }, packageOf = { it.packageName }, rawQuery = rawQuery)
+        SearchIndex.fromApps(apps).rank(rawQuery)
+
+    /** Section key (`#` or `A`–`Z`) for the first letter of a label. */
+    fun sectionOf(label: String): String =
+        label.firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' }?.toString() ?: "#"
 
     fun <T> rank(
         apps: List<T>,
@@ -125,6 +129,16 @@ object SearchRanker {
         return sections
     }
 
+    internal fun scoreNormalized(normalizedLabel: String, normalizedPkg: String, query: String): Int? =
+        when {
+            normalizedLabel == query -> 100
+            normalizedLabel.startsWith(query) -> 80
+            normalizedLabel.split(' ', '-', '_').any { it.startsWith(query) } -> 60
+            normalizedLabel.contains(query) -> 40
+            normalizedPkg.contains(query) -> 20
+            else -> null
+        }
+
     /** Contact name matching, on the same normalization as app search. */
     fun contactMatches(name: String, rawQuery: String): Boolean {
         val query = normalize(rawQuery)
@@ -133,5 +147,62 @@ object SearchRanker {
         return normalized.startsWith(query) ||
             normalized.split(' ', '-', '_').any { it.startsWith(query) } ||
             normalized.contains(query)
+    }
+}
+
+/**
+ * Precomputed search index over a fixed catalog: normalized labels/packages
+ * and `#`/`A`–`Z` sections are computed once (off the keystroke path), so
+ * ranking a query is pure string compares. Build once per catalog version
+ * with `remember(apps)` and reuse for every keystroke.
+ */
+class SearchIndex<T>(
+    apps: List<T>,
+    labelOf: (T) -> String,
+    packageOf: (T) -> String,
+    normalizedLabelOf: (T) -> String = { "" },
+) {
+    private data class Entry<T>(val app: T, val normalizedLabel: String, val normalizedPkg: String)
+
+    private val entries: List<Entry<T>> = apps.map { app ->
+        val label = labelOf(app)
+        Entry(
+            app = app,
+            normalizedLabel = normalizedLabelOf(app).takeIf { it.isNotBlank() }
+                ?: SearchRanker.normalize(label),
+            normalizedPkg = SearchRanker.normalize(packageOf(app)),
+        )
+    }
+
+    /** Apps grouped by section (`#`, `A`–`Z`), preserving catalog order. */
+    val sections: Map<String, List<T>> =
+        apps.groupBy { SearchRanker.sectionOf(labelOf(it)) }
+
+    private data class Scored<T>(val app: T, val score: Int, val label: String, val pkg: String)
+
+    /** Same ordering as [SearchRanker.rankApps], without re-normalizing. */
+    fun rank(rawQuery: String): List<T> {
+        val query = SearchRanker.normalize(rawQuery)
+        if (query.isEmpty()) return entries.map { it.app }
+        return entries.mapNotNull { entry ->
+            val score = SearchRanker.scoreNormalized(entry.normalizedLabel, entry.normalizedPkg, query)
+                ?: return@mapNotNull null
+            Scored(entry.app, score, entry.normalizedLabel, entry.normalizedPkg)
+        }
+            .sortedWith(
+                compareByDescending<Scored<T>> { it.score }
+                    .thenBy { it.label }
+                    .thenBy { it.pkg },
+            )
+            .map { it.app }
+    }
+
+    companion object {
+        fun fromApps(apps: List<AppInfo>): SearchIndex<AppInfo> = SearchIndex(
+            apps = apps,
+            labelOf = { it.label },
+            packageOf = { it.packageName },
+            normalizedLabelOf = { it.normalizedLabel },
+        )
     }
 }

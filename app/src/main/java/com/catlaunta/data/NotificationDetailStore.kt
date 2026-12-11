@@ -4,17 +4,20 @@ import android.app.PendingIntent
 import android.app.RemoteInput
 import android.content.Intent
 import android.os.Bundle
+import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** A reply-capable notification action, as the listener sees it. */
+@Immutable
 data class ReplyActionData(
     val resultKey: String,
     val pendingIntent: PendingIntent,
 )
 
 /** Full detail of the most recent notification of an app, for the pop-up. */
+@Immutable
 data class NotificationDetail(
     val key: String,
     val packageName: String,
