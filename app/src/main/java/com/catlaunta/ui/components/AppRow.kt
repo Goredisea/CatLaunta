@@ -7,6 +7,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -23,7 +24,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +73,8 @@ fun AppRow(
     iconSize: Dp = 38.dp,
     labelSize: TextUnit = 18.sp,
     notificationPreview: String? = null,
+    onNotificationTap: (() -> Unit)? = null,
+    onNotificationDismiss: (() -> Unit)? = null,
     hideLabel: Boolean = false,
     swipeEnabled: Boolean = false,
     onSwipeOpen: (() -> Unit)? = null,
@@ -139,17 +146,47 @@ fun AppRow(
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(shadow = LocalLauncherShadow.current),
                 )
-                Text(
-                    text = notificationPreview,
-                    color = palette.text.copy(alpha = 0.75f),
-                    fontFamily = fonts.body,
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(shadow = LocalLauncherShadow.current),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 2.dp),
-                )
+                ) {
+                    Text(
+                        text = notificationPreview,
+                        color = palette.text.copy(alpha = 0.78f),
+                        fontFamily = fonts.body,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(shadow = LocalLauncherShadow.current),
+                        modifier = Modifier
+                            .weight(1f)
+                            .then(
+                                if (onNotificationTap != null) {
+                                    Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = onNotificationTap,
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    )
+                    if (onNotificationDismiss != null) {
+                        IconButton(
+                            onClick = onNotificationDismiss,
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = stringResource(R.string.popup_dismiss),
+                                tint = palette.tertiary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
         }
@@ -159,7 +196,7 @@ fun AppRow(
 }
 
 /**
- * Rightward drag that slides the row aside up to 72.dp; crossing 56.dp ticks
+ * Rightward drag that slides the row aside up to 72.dp; crossing 48.dp ticks
  * the haptic motor, and releasing beyond it fires [onOpen] while the row
  * springs back. Vertical scrolling and taps/long-presses are untouched
  * because the drag detector only engages after horizontal slop.
@@ -180,15 +217,16 @@ fun SwipeRightRow(
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     val maxPx = with(density) { 72.dp.toPx() }
-    val thresholdPx = with(density) { 56.dp.toPx() }
+    val thresholdPx = with(density) { 48.dp.toPx() }
     var triggered by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier
             .graphicsLayer { translationX = offset.value }
             .pointerInput(maxPx, thresholdPx) {
+                var rawDrag = 0f
                 detectHorizontalDragGestures(
-                    onDragStart = { triggered = false },
+                    onDragStart = { triggered = false; rawDrag = 0f },
                     onDragEnd = {
                         val shouldOpen = offset.value >= thresholdPx
                         scope.launch { offset.animateTo(0f, spring()) }
@@ -196,7 +234,16 @@ fun SwipeRightRow(
                     },
                     onDragCancel = { scope.launch { offset.animateTo(0f, spring()) } },
                     onHorizontalDrag = { change, dragAmount ->
-                        val newValue = (offset.value + dragAmount).coerceIn(0f, maxPx)
+                        // Elastic resistance past the 48.dp threshold so the
+                        // row trails the finger softly instead of hard-stopping.
+                        val raw = rawDrag + dragAmount
+                        rawDrag = raw
+                        val resisted = if (raw <= thresholdPx) {
+                            raw
+                        } else {
+                            thresholdPx + (raw - thresholdPx) * 0.45f
+                        }
+                        val newValue = resisted.coerceIn(0f, maxPx)
                         if (newValue > 0f || offset.value > 0f) change.consume()
                         scope.launch { offset.snapTo(newValue) }
                         if (newValue >= thresholdPx && !triggered) {

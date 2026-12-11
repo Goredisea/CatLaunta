@@ -139,8 +139,13 @@ private fun WaveRail(
 
         val wave by animateFloatAsState(
             targetValue = if (active) 1f else 0f,
-            animationSpec = spring(dampingRatio = 0.86f, stiffness = 700f),
+            animationSpec = spring(dampingRatio = 0.78f, stiffness = 550f),
             label = "waveAlphabet",
+        )
+        val bubbleAnim by animateFloatAsState(
+            targetValue = if (active) 1f else 0f,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = 600f),
+            label = "waveBubble",
         )
 
         val cellPx = with(density) { cell.toPx() }
@@ -177,7 +182,7 @@ private fun WaveRail(
                         .size(width = 30.dp, height = cell)
                         .graphicsLayer {
                             translationX = -(basePullPx + extraPullPx) * gaussian * wave
-                            val scale = if (highlighted) 1.16f else 1f
+                            val scale = if (highlighted) 1.25f else 1f
                             scaleX = scale
                             scaleY = scale
                         },
@@ -199,8 +204,8 @@ private fun WaveRail(
                         color = palette.text.copy(
                             alpha = when {
                                 highlighted -> 1f
-                                active -> 0.5f
-                                else -> 0.62f
+                                active -> (0.72f + 0.28f * gaussian * wave).coerceIn(0.72f, 1f)
+                                else -> 0.72f
                             },
                         ),
                         fontFamily = fonts.body,
@@ -226,8 +231,8 @@ private fun WaveRail(
                     .offset(x = (-38).dp, y = bubbleYDp)
                     .size(44.dp)
                     .graphicsLayer {
-                        alpha = wave
-                        val scale = 0.85f + wave * 0.15f
+                        alpha = bubbleAnim
+                        val scale = 0.6f + bubbleAnim * 0.4f
                         scaleX = scale
                         scaleY = scale
                         translationX = -(basePullPx + extraPullPx) * wave

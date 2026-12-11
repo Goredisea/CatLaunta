@@ -114,6 +114,7 @@ class CatNotificationListener : NotificationListenerService() {
             title = if (secret) NotificationFilter.SECRET_TEXT else title,
             text = if (secret) "" else text,
             reply = reply,
+            contentIntent = notification.contentIntent,
         )
     }
 }

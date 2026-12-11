@@ -22,6 +22,7 @@ data class NotificationDetail(
     val title: String,
     val text: String,
     val reply: ReplyActionData?,
+    val contentIntent: PendingIntent? = null,
 )
 
 /** Platform-free view of a notification action, for [ReplyExtractor] tests. */
@@ -66,6 +67,26 @@ object NotificationDetailStore {
             }
         }
         _details.value = byPackage
+    }
+
+    /** Opens the notification itself, allowing background starts on API 34+. */
+    fun openNotification(key: String): Boolean {
+        val service = listener ?: return false
+        val detail = _details.value.values.firstOrNull { it.key == key } ?: return false
+        val intent = detail.contentIntent ?: return false
+        return runCatching {
+            val options = if (android.os.Build.VERSION.SDK_INT >= 34) {
+                android.app.ActivityOptions.makeBasic().apply {
+                    setPendingIntentBackgroundActivityStartMode(
+                        android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
+                    )
+                }
+            } else {
+                null
+            }
+            intent.send(service, 0, Intent(), null, null, null, options?.toBundle())
+            true
+        }.getOrDefault(false)
     }
 
     fun cancel(key: String) {

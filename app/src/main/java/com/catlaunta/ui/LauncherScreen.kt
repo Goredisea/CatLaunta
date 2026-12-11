@@ -110,8 +110,37 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
             component = ComponentName(app.packageName, app.activityName)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         }
-        runCatching { context.startActivity(intent) }.onFailure {
+        val options = runCatching {
+            val activity = context.findActivity() ?: return@runCatching null
+            val decor = activity.window.decorView
+            android.app.ActivityOptions.makeClipRevealAnimation(
+                decor,
+                decor.left,
+                decor.top,
+                decor.width.coerceAtLeast(1),
+                decor.height.coerceAtLeast(1),
+            )
+        }.getOrNull()
+        runCatching { context.startActivity(intent, options?.toBundle()) }.onFailure {
             Toast.makeText(context, app.label, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun openClockApp() {
+        runCatching {
+            val intent = context.packageManager.getLaunchIntentForPackage("com.google.android.clock")
+                ?: Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.APP_CLOCK")
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        }
+    }
+
+    fun openCalendarApp() {
+        runCatching {
+            val intent = context.packageManager.getLaunchIntentForPackage("com.google.android.calendar")
+                ?: Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
         }
     }
 
@@ -178,6 +207,11 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
                 settings = settings,
                 mediaState = mediaState,
                 notificationPreviews = notificationPreviews,
+                notificationDetails = notificationDetails,
+                onOpenNotification = viewModel::openNotification,
+                onDismissNotification = viewModel::dismissNotification,
+                onOpenClockApp = { openClockApp() },
+                onOpenCalendarApp = { openCalendarApp() },
                 drawerOpen = drawerOpen,
                 onDrawerOpenChange = { drawerOpen = it },
                 isLoading = isLoading,
@@ -354,4 +388,14 @@ private fun ScrimBackground(settings: LauncherSettings) {
                 ),
             ),
     )
+}
+
+
+private fun android.content.Context.findActivity(): android.app.Activity? {
+    var current: android.content.Context = this
+    while (current is android.content.ContextWrapper) {
+        if (current is android.app.Activity) return current
+        current = current.baseContext
+    }
+    return current as? android.app.Activity
 }

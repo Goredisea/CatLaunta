@@ -366,7 +366,8 @@ private fun PhonePreview(
                 ) {
                     ClockHeader(
                         settings = draft,
-                        onSearch = {},
+                        onClockTap = {},
+                        onDateTap = {},
                         onLongPress = {},
                     )
                     Spacer(Modifier.height(18.dp))

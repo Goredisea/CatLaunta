@@ -1,6 +1,9 @@
 package com.catlaunta.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -10,6 +13,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +76,7 @@ import com.catlaunta.model.AppFolder
 import com.catlaunta.model.AppInfo
 import com.catlaunta.model.GestureAction
 import com.catlaunta.model.LauncherSettings
+import com.catlaunta.data.NotificationDetail
 import com.catlaunta.model.MediaState
 import com.catlaunta.model.SideRailMode
 import com.catlaunta.model.WidgetPosition
@@ -116,6 +121,11 @@ fun HomeScreen(
     settings: LauncherSettings,
     mediaState: MediaState?,
     notificationPreviews: Map<String, String>,
+    notificationDetails: Map<String, NotificationDetail> = emptyMap(),
+    onOpenNotification: (String) -> Unit = {},
+    onDismissNotification: (String) -> Unit = {},
+    onOpenClockApp: () -> Unit = {},
+    onOpenCalendarApp: () -> Unit = {},
     drawerOpen: Boolean,
     onDrawerOpenChange: (Boolean) -> Unit,
     isLoading: Boolean,
@@ -166,11 +176,16 @@ fun HomeScreen(
             railWarm = false
         }
     }
+    val railTarget = if (scrubbing || drawerOpen || (!settings.hideAlphabet && railWarm)) 1f else 0f
     val railAlpha by animateFloatAsState(
-        targetValue = if (scrubbing || drawerOpen || (!settings.hideAlphabet && railWarm)) 1f else 0f,
-        animationSpec = tween(if (scrubbing || drawerOpen) 90 else 220),
+        targetValue = railTarget,
+        animationSpec = androidx.compose.animation.core.tween(
+            durationMillis = if (railTarget == 1f) 120 else 350,
+            easing = androidx.compose.animation.core.FastOutSlowInEasing,
+        ),
         label = "railVisibility",
     )
+    val railShiftPx = with(LocalDensity.current) { 6.dp.toPx() }
 
     val folderById = remember(folders) { folders.associateBy { it.id } }
     val installedPackages = remember(apps) { apps.map { it.packageName }.toSet() }
@@ -334,12 +349,49 @@ fun HomeScreen(
         }
     }
 
+    var drawerPulled by remember { mutableFloatStateOf(0f) }
+    var drawerDownTriggered by remember { mutableStateOf(false) }
+    val drawerPullGestures = remember(drawerListState, pullThreshold) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (source == NestedScrollSource.Drag && available.y > 0f &&
+                    drawerListState.firstVisibleItemIndex == 0 &&
+                    drawerListState.firstVisibleItemScrollOffset == 0
+                ) {
+                    drawerPulled += available.y
+                    if (drawerPulled > pullThreshold && !drawerDownTriggered) {
+                        drawerDownTriggered = true
+                        drawerPulled = 0f
+                        executeGestureState.value(swipeDownConfig.value)
+                        scope.launch {
+                            delay(600)
+                            drawerDownTriggered = false
+                        }
+                    }
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(
+                consumed: Velocity,
+                available: Velocity,
+            ): Velocity {
+                drawerPulled = 0f
+                return Velocity.Zero
+            }
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = drawerOpen,
             transitionSpec = {
-                (slideInHorizontally(animationSpec = spring()) { it } + fadeIn()) togetherWith
-                    (slideOutHorizontally(animationSpec = spring()) { -it / 3 } + fadeOut())
+                (slideInHorizontally(animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f)) { it } + fadeIn()) togetherWith
+                    (slideOutHorizontally(animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f)) { -it / 3 } + fadeOut())
             },
             label = "homeDrawer",
             modifier = Modifier.fillMaxSize(),
@@ -356,6 +408,11 @@ fun HomeScreen(
                     onLaunch = onLaunch,
                     onLongPress = onLongPress,
                     onCloseDrawer = { onDrawerOpenChange(false) },
+                    scrubbing = scrubbing,
+                    selectedSectionKey = selectedSectionKey,
+                    byCategory = byCategory,
+                    categoryOverrides = categoryOverrides,
+                    pullGestures = drawerPullGestures,
                     onOpenSearch = onOpenSearch,
                     onOpenSettings = onOpenSettings,
                 )
@@ -368,6 +425,12 @@ fun HomeScreen(
                     settings = settings,
                     mediaState = mediaState,
                     notificationPreviews = notificationPreviews,
+                    notificationDetails = notificationDetails,
+                    onOpenNotification = onOpenNotification,
+                    onDismissNotification = onDismissNotification,
+                    onOpenClockApp = onOpenClockApp,
+                    onOpenCalendarApp = onOpenCalendarApp,
+                    onDoubleTapEmpty = { executeGestureState.value(settings.doubleTapAction) },
                     statusTop = statusTop,
                     navBottom = navBottom,
                     isLoading = isLoading,
@@ -434,7 +497,7 @@ fun HomeScreen(
             onScrubbingChanged = { scrubbing = it },
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .graphicsLayer { alpha = railAlpha }
+                .graphicsLayer { alpha = railAlpha; translationX = (1f - railAlpha) * railShiftPx }
                 .padding(
                     top = statusTop + 28.dp,
                     end = 6.dp,
@@ -453,6 +516,12 @@ private fun HomePage(
     settings: LauncherSettings,
     mediaState: MediaState?,
     notificationPreviews: Map<String, String>,
+    notificationDetails: Map<String, NotificationDetail> = emptyMap(),
+    onOpenNotification: (String) -> Unit = {},
+    onDismissNotification: (String) -> Unit = {},
+    onOpenClockApp: () -> Unit = {},
+    onOpenCalendarApp: () -> Unit = {},
+    onDoubleTapEmpty: () -> Unit = {},
     statusTop: androidx.compose.ui.unit.Dp,
     navBottom: androidx.compose.ui.unit.Dp,
     isLoading: Boolean,
@@ -478,7 +547,15 @@ private fun HomePage(
     val swipeUpHeaderThreshold = with(density) { 80.dp.toPx() }
     val swipeUpState = rememberUpdatedState(onSwipeUpHeader)
     val openDrawerState = rememberUpdatedState(onOpenDrawer)
+    val doubleTapEmptyState = rememberUpdatedState(onDoubleTapEmpty)
 
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                detectTapGestures(onDoubleTap = { doubleTapEmptyState.value() })
+            },
+    ) {
     LazyColumn(
         state = listState,
         modifier = Modifier
@@ -512,19 +589,31 @@ private fun HomePage(
         item(key = "clock") {
             val mediaVisible = mediaState != null && settings.showMediaWidget
             val mediaBlock: @Composable () -> Unit = {
-                if (mediaVisible) {
-                    MediaPlayerBlock(
-                        state = mediaState!!,
-                        onPlayPause = onMediaPlayPause,
-                        onSkipPrevious = onMediaSkipPrevious,
-                        onSkipNext = onMediaSkipNext,
-                        onCycleMode = onMediaCycleMode,
-                        onOpenPlayer = onMediaOpenPlayer,
-                        modifier = Modifier.padding(
-                            start = 0.dp,
-                            bottom = settings.favoritesTopSpacingDp.dp,
+                AnimatedVisibility(
+                    visible = mediaVisible,
+                    enter = androidx.compose.animation.fadeIn() +
+                        androidx.compose.animation.expandVertically(
+                            animationSpec = androidx.compose.animation.core.spring(),
                         ),
-                    )
+                    exit = androidx.compose.animation.fadeOut() +
+                        androidx.compose.animation.shrinkVertically(
+                            animationSpec = androidx.compose.animation.core.spring(),
+                        ),
+                ) {
+                    if (mediaState != null) {
+                        MediaPlayerBlock(
+                            state = mediaState,
+                            onPlayPause = onMediaPlayPause,
+                            onSkipPrevious = onMediaSkipPrevious,
+                            onSkipNext = onMediaSkipNext,
+                            onCycleMode = onMediaCycleMode,
+                            onOpenPlayer = onMediaOpenPlayer,
+                            modifier = Modifier.padding(
+                                start = 0.dp,
+                                bottom = settings.favoritesTopSpacingDp.dp,
+                            ),
+                        )
+                    }
                 }
             }
             Box(
@@ -552,7 +641,8 @@ private fun HomePage(
                     }
                     ClockHeader(
                         settings = settings,
-                        onSearch = onOpenSearch,
+                        onClockTap = onOpenClockApp,
+                        onDateTap = onOpenCalendarApp,
                         onLongPress = onLongPressClock,
                         onDoubleTap = onDoubleTapClock,
                         modifier = Modifier.padding(
@@ -580,18 +670,27 @@ private fun HomePage(
             },
         ) { index ->
             when (val row = rows[index]) {
-                is HomeRow.Favorite -> AppRow(
+                is HomeRow.Favorite -> {
+                    val detail = notificationDetails[row.app.packageName]
+                    val subtitle = detail?.let { d ->
+                        listOf(d.title, d.text).filter { it.isNotBlank() }.joinToString(" · ")
+                            .ifBlank { null }
+                    } ?: notificationPreviews[row.app.packageName]
+                    AppRow(
                     app = row.app,
                     onClick = { onLaunch(row.app) },
                     onLongClick = { onLongPress(row.app) },
                     iconSize = settings.iconSizeDp.dp,
                     labelSize = 16.sp,
-                    notificationPreview = notificationPreviews[row.app.packageName],
+                    notificationPreview = subtitle,
+                    onNotificationTap = detail?.let { d -> { onOpenNotification(d.key) } },
+                    onNotificationDismiss = detail?.let { d -> { onDismissNotification(d.key) } },
                     hideLabel = settings.hideFavoriteNames,
                     swipeEnabled = true,
                     onSwipeOpen = { onSwipeApp(row.app) },
                     modifier = Modifier.padding(vertical = settings.favoriteItemSpacingDp.dp),
-                )
+                    )
+                }
 
                 is HomeRow.Folder -> {
                     val folder = folderById[row.folderId]
@@ -659,8 +758,10 @@ private fun HomePage(
             }
         }
     }
+    }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun DrawerPage(
     rows: List<DrawerRow>,
@@ -675,6 +776,11 @@ private fun DrawerPage(
     onCloseDrawer: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
+    scrubbing: Boolean = false,
+    selectedSectionKey: String? = null,
+    byCategory: Boolean = false,
+    categoryOverrides: Map<String, AppCategory> = emptyMap(),
+    pullGestures: NestedScrollConnection,
 ) {
     val density = LocalDensity.current
     val swipeRightThreshold = with(density) { 56.dp.toPx() }
@@ -691,6 +797,7 @@ private fun DrawerPage(
             userScrollEnabled = userScrollEnabled,
             modifier = Modifier
                 .fillMaxSize()
+                .nestedScroll(pullGestures)
                 .pointerInput(Unit) {
                     var totalX = 0f
                     var fired = false
@@ -730,14 +837,34 @@ private fun DrawerPage(
                         letter = row.category?.let { categoryLabel(it) } ?: row.sectionKey,
                     )
 
-                    is DrawerRow.App -> AppRow(
-                        app = row.app,
-                        onClick = { onLaunch(row.app) },
-                        onLongClick = { onLongPress(row.app) },
-                        iconSize = settings.iconSizeDp.dp,
-                        labelSize = 16.sp,
-                        notificationPreview = notificationPreviews[row.app.packageName],
-                    )
+                    is DrawerRow.App -> {
+                        val sectionKey = if (byCategory) {
+                            "cat:" + AppCategoryMapper.resolve(
+                                row.app.category,
+                                categoryOverrides[row.app.packageName],
+                            ).name
+                        } else {
+                            row.app.section
+                        }
+                        val rowAlpha = if (scrubbing && selectedSectionKey != null &&
+                            sectionKey != selectedSectionKey
+                        ) {
+                            0.35f
+                        } else {
+                            1f
+                        }
+                        AppRow(
+                            app = row.app,
+                            onClick = { onLaunch(row.app) },
+                            onLongClick = { onLongPress(row.app) },
+                            iconSize = settings.iconSizeDp.dp,
+                            labelSize = 16.sp,
+                            notificationPreview = notificationPreviews[row.app.packageName],
+                            modifier = Modifier
+                                .animateItem()
+                                .graphicsLayer { alpha = rowAlpha },
+                        )
+                    }
                 }
             }
         item(key = "drawer-footer-label") {

@@ -10,10 +10,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,10 +59,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -111,6 +116,15 @@ fun SearchOverlay(
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 480f),
+        label = "searchContent",
+    )
+    val density = LocalDensity.current
+    val emergePx = with(density) { 24.dp.toPx() }
 
     BackHandler(enabled = sheetOpen) { sheetOpen = false }
 
@@ -151,17 +165,29 @@ fun SearchOverlay(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .imePadding()
-            .background(Color(0xFF0B0E17).copy(alpha = 0.78f)),
+            .imePadding(),
     ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color(0xFF0B0E17).copy(alpha = 0.78f * contentAlpha)),
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    alpha = contentAlpha
+                    translationY = (1f - contentAlpha) * emergePx
+                }
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .padding(top = 12.dp, start = 16.dp, end = 16.dp),
         ) {
             Row(
                 modifier = Modifier
+                    .graphicsLayer {
+                        alpha = contentAlpha
+                        translationY = -(1f - contentAlpha) * emergePx
+                    }
                     .fillMaxWidth()
                     .height(48.dp)
                     .clip(RoundedCornerShape(28.dp))
@@ -234,6 +260,7 @@ fun SearchOverlay(
                     sections.forEach { section ->
                         items(section.apps, key = { "sug:${section.reasonKey}:${it.key}" }) { app ->
                             SearchResultRow(
+                                modifier = Modifier.animateItem(),
                                 title = app.label,
                                 iconSizeDp = iconSizeDp,
                                 subtitle = reasonLabel(section.reasonKey),
@@ -257,6 +284,7 @@ fun SearchOverlay(
                         }
                         items(favoriteApps, key = { "fav:${it.key}" }) { app ->
                             SearchResultRow(
+                                modifier = Modifier.animateItem(),
                                 title = app.label,
                                 iconSizeDp = iconSizeDp,
                                 subtitle = notificationPreviews[app.packageName],
@@ -278,6 +306,7 @@ fun SearchOverlay(
                     }
                     items(apps, key = { "result:${it.key}" }) { app ->
                         SearchResultRow(
+                                modifier = Modifier.animateItem(),
                             title = app.label,
                             iconSizeDp = iconSizeDp,
                             subtitle = notificationPreviews[app.packageName],
@@ -297,6 +326,7 @@ fun SearchOverlay(
                     if (calculation != null) {
                         item(key = "calculator-result") {
                             SearchResultRow(
+                                modifier = Modifier.animateItem(),
                                 title = calculation,
                                 iconSizeDp = iconSizeDp,
                                 subtitle = query.trim(),
@@ -323,6 +353,7 @@ fun SearchOverlay(
                     }
                     items(ranked, key = { "result:${it.key}" }) { app ->
                         SearchResultRow(
+                                modifier = Modifier.animateItem(),
                             title = app.label,
                             iconSizeDp = iconSizeDp,
                             subtitle = notificationPreviews[app.packageName],
@@ -340,6 +371,7 @@ fun SearchOverlay(
                     }
                     items(contactHits, key = { "contact:${it.number}" }) { contact ->
                         SearchResultRow(
+                                modifier = Modifier.animateItem(),
                             title = contact.name,
                             iconSizeDp = iconSizeDp,
                             subtitle = contact.number.ifBlank { stringResource(R.string.search_contact_subtitle) },
@@ -374,6 +406,7 @@ fun SearchOverlay(
                     if (settings.webSuggestionsEnabled) {
                         item(key = "web-search") {
                             SearchResultRow(
+                                modifier = Modifier.animateItem(),
                                 title = stringResource(R.string.search_web_for, query.trim()),
                                 iconSizeDp = iconSizeDp,
                                 subtitle = null,
@@ -404,14 +437,28 @@ fun SearchOverlay(
             }
         }
 
+        val fabInteraction = remember { MutableInteractionSource() }
+        val fabPressed by fabInteraction.collectIsPressedAsState()
+        val fabScale by animateFloatAsState(
+            targetValue = if (fabPressed) 0.92f else 1f,
+            animationSpec = spring(dampingRatio = 0.85f, stiffness = 480f),
+            label = "keyboardFab",
+        )
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 18.dp, bottom = navBottom + 18.dp)
+                .graphicsLayer {
+                    scaleX = fabScale
+                    scaleY = fabScale
+                }
                 .size(54.dp)
                 .clip(CircleShape)
                 .background(Color(0xFFA8B5E0))
-                .clickable {
+                .clickable(
+                    interactionSource = fabInteraction,
+                    indication = null,
+                ) {
                     focusRequester.requestFocus()
                     keyboard?.show()
                 },
@@ -449,6 +496,7 @@ private fun reasonLabel(reasonKey: String): String = stringResource(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SearchResultRow(
+    modifier: Modifier = Modifier,
     title: String,
     iconSizeDp: Float = 36f,
     subtitle: String?,
@@ -459,7 +507,7 @@ private fun SearchResultRow(
     val palette = LocalLauncherPalette.current
     val fonts = LocalLauncherFonts.current
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },

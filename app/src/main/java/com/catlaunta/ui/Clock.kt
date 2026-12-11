@@ -46,7 +46,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun ClockHeader(
     settings: LauncherSettings,
-    onSearch: () -> Unit,
+    onClockTap: () -> Unit,
+    onDateTap: () -> Unit,
     onLongPress: () -> Unit,
     onDoubleTap: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -118,9 +119,8 @@ fun ClockHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .pointerInput(onSearch, onLongPress, onDoubleTap) {
+            .pointerInput(onLongPress, onDoubleTap) {
                 detectTapGestures(
-                    onTap = { onSearch() },
                     onDoubleTap = { onDoubleTap() },
                     onLongPress = { onLongPress() },
                 )
@@ -141,6 +141,9 @@ fun ClockHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Clip,
                 style = TextStyle(shadow = textShadow),
+                modifier = Modifier.pointerInput(onClockTap) {
+                    detectTapGestures(onTap = { onClockTap() })
+                },
             )
         }
         if (subtitle.isNotEmpty()) {

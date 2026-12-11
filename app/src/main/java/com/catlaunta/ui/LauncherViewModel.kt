@@ -356,6 +356,8 @@ class LauncherViewModel(
 
     fun dismissNotification(key: String) = NotificationDetailStore.cancel(key)
 
+    fun openNotification(key: String): Boolean = NotificationDetailStore.openNotification(key)
+
     fun replyToNotification(key: String, text: String): Boolean =
         NotificationDetailStore.reply(key, text)
 
