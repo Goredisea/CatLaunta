@@ -192,7 +192,7 @@ fun SearchOverlay(
                                 app = app,
                                 onClick = { onLaunch(app) },
                                 onLongClick = { onLongPress(app) },
-                                iconSize = (38f * uiScale).dp,
+                                iconSize = (40f * uiScale).dp,
                                 labelSize = 18.sp,
                             )
                         }
@@ -205,7 +205,7 @@ fun SearchOverlay(
                             app = app,
                             onClick = { onLaunch(app) },
                             onLongClick = { onLongPress(app) },
-                            iconSize = (38f * uiScale).dp,
+                            iconSize = (40f * uiScale).dp,
                             labelSize = 18.sp,
                         )
                     }

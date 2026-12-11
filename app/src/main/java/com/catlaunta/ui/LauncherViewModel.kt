@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.catlaunta.data.AppRepository
 import com.catlaunta.data.FolderLogic
 import com.catlaunta.data.IconStyle
+import com.catlaunta.data.IconPackRepository
 import com.catlaunta.data.MediaRepository
 import com.catlaunta.data.NotificationDetail
 import com.catlaunta.data.NotificationDetailStore
@@ -16,8 +17,10 @@ import com.catlaunta.data.ShortcutUi
 import com.catlaunta.data.toIconStyle
 import com.catlaunta.model.AppCategory
 import com.catlaunta.model.AppFolder
+import com.catlaunta.model.FontPreset
 import com.catlaunta.model.AppInfo
 import com.catlaunta.model.IconPackInfo
+import com.catlaunta.model.LauncherColorPreset
 import com.catlaunta.model.LauncherSettings
 import com.catlaunta.model.MediaState
 import kotlinx.coroutines.Job
@@ -114,6 +117,22 @@ class LauncherViewModel(
     private var lastIconStyle: IconStyle = _settings.value.toIconStyle()
 
     init {
+        // One-time v4 Miku theme migration (key-guarded in the repository):
+        // applies Pure White, the Miku wallpaper at dim 0.25 and Pixelar
+        // exactly once; later user changes are respected forever.
+        viewModelScope.launch {
+            if (!preferences.isMikuThemeMigrated()) {
+                preferences.updateSettings {
+                    it.copy(
+                        textColorPreset = LauncherColorPreset.PURE_WHITE,
+                        dim = 0.25f,
+                        useDefaultWallpaper = true,
+                        fontPreset = FontPreset.PIXELAR,
+                    )
+                }
+                preferences.setMikuThemeMigrated(true)
+            }
+        }
         viewModelScope.launch {
             preferences.settingsFlow.collect { newSettings ->
                 val newStyle = newSettings.toIconStyle()
@@ -203,6 +222,23 @@ class LauncherViewModel(
         iconPackJob = viewModelScope.launch {
             val packs = runCatching { repository.loadIconPacks() }.getOrDefault(emptyList())
             _iconPacks.value = packs
+            maybeAutoSelectArcticons(packs)
+        }
+    }
+
+    /**
+     * First discovery only: if Arcticons is installed and the user has not
+     * chosen a pack, select it (its glyphs are tinted in the renderer).
+     * The applied flag makes this run exactly once.
+     */
+    private suspend fun maybeAutoSelectArcticons(packs: List<IconPackInfo>) {
+        if (preferences.isArcticonsAutoApplied()) return
+        preferences.setArcticonsAutoApplied(true)
+        val arcticon = packs.firstOrNull {
+            it.packageName in IconPackRepository.ARCTICONS_PACKAGES
+        } ?: return
+        if (_settings.value.iconPackPackage == null) {
+            preferences.updateSettings { it.copy(iconPackPackage = arcticon.packageName) }
         }
     }
 

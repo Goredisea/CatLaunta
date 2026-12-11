@@ -358,12 +358,12 @@ fun HomeScreen(
                         app = row.app,
                         onClick = { onLaunch(row.app) },
                         onLongClick = { onLongPress(row.app) },
-                        iconSize = (38f * settings.uiScale).dp,
+                        iconSize = (40f * settings.uiScale).dp,
                         labelSize = 18.sp,
                         notificationPreview = notificationPreviews[row.app.packageName],
                         swipeEnabled = true,
                         onSwipeOpen = { onSwipeApp(row.app) },
-                        modifier = Modifier.padding(vertical = 1.dp),
+                        modifier = Modifier.padding(vertical = 6.dp),
                     )
 
                     is HomeRow.Folder -> {
@@ -375,7 +375,7 @@ fun HomeScreen(
                                 appCount = count,
                                 onClick = { onOpenFolder(folder) },
                                 onLongClick = { onOpenFolder(folder) },
-                                iconSize = (38f * settings.uiScale).dp,
+                                iconSize = (40f * settings.uiScale).dp,
                                 labelSize = 18.sp,
                                 swipeEnabled = true,
                                 onSwipeOpen = { onOpenFolder(folder) },
@@ -388,7 +388,7 @@ fun HomeScreen(
                         app = row.app,
                         onClick = { onLaunch(row.app) },
                         onLongClick = { onLongPress(row.app) },
-                        iconSize = (38f * settings.uiScale).dp,
+                        iconSize = (40f * settings.uiScale).dp,
                         labelSize = 18.sp,
                     )
 

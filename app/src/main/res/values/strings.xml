@@ -55,6 +55,7 @@
     <string name="color_retro_green">Retro green</string>
 
     <string name="font_pixelify">Pixelify Sans</string>
+    <string name="font_pixelar">Pixelar</string>
     <string name="font_vt323">VT323</string>
     <string name="font_custom_name">Custom: %1$s</string>
     <string name="font_import">Import .ttf</string>
@@ -170,6 +171,7 @@
     <string name="lock_access_button">Open accessibility settings</string>
     <string name="lock_access_hint">Required for Lock screen, and as a fallback to expand the notifications panel on devices where the system blocks the reflection. CatLaunta never reads screen content.</string>
     <string name="settings_last_error">View last error</string>
+    <string name="settings_miku_wallpaper">Miku wallpaper</string>
     <string name="settings_last_error_none">No crashes recorded.</string>
     <string name="settings_clear_error">Clear</string>
 </resources>

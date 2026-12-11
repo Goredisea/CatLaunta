@@ -148,6 +148,16 @@ class AppRepository(context: Context) {
         val raw = IconCache.rasterize(drawable)
         if (!IconCache.hasContent(raw)) return fallback(label, style)
 
+        // Arcticons is a thin line pack: tint it straight to the preset
+        // color (SrcIn) so the lines survive intact instead of being
+        // re-contoured by the outline morphology.
+        if (style.iconPackPackage in IconPackRepository.ARCTICONS_PACKAGES) {
+            return IconCache.tint(
+                IconCache.trimAndFit(raw, paddingFraction = 0.02f),
+                style.tintArgb,
+            )
+        }
+
         // Without tinting, the pack's own artwork wins over the base mode.
         if (!style.tintIconPack || style.mode == IconStyleMode.ORIGINAL) {
             return IconCache.trimAndFit(raw, paddingFraction = 0.02f)

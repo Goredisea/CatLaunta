@@ -27,4 +27,27 @@ object AppFilter {
         if (className.startsWith(".")) className = packageName + className
         return "$packageName/$className"
     }
+
+    /**
+     * Package-level fallback entries, computed once per pack: a package maps
+     * to an icon name only when every entry for that package agrees (or an
+     * explicit bare-package entry exists). Mirrors the Grace (backup-v3)
+     * uniquePackageEntries rule. Keys are component strings or bare packages.
+     */
+    fun uniquePackageDrawables(drawables: Map<String, String>): Map<String, String> {
+        val byPackage = drawables.entries.groupBy { it.key.substringBefore('/') }
+        return byPackage.mapNotNull { (pkg, entries) ->
+            val explicit = drawables[pkg]
+            val unique = entries.map { it.value }.distinct().singleOrNull()
+            (explicit ?: unique)?.let { pkg to it }
+        }.toMap()
+    }
+
+    /** Exact component match first, then the unique package fallback. */
+    fun resolveDrawableName(
+        drawables: Map<String, String>,
+        packageDrawables: Map<String, String>,
+        component: String,
+    ): String? =
+        drawables[component] ?: packageDrawables[component.substringBefore('/')]
 }

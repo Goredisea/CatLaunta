@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,11 +21,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.catlaunta.model.AppCategoryMapper
+import com.catlaunta.R
 import com.catlaunta.model.AppInfo
 import com.catlaunta.model.LauncherSettings
 import com.catlaunta.ui.components.AppPopupOverlay
@@ -316,7 +320,17 @@ private fun ScrimBackground(settings: LauncherSettings) {
     val top = (0.12f + dim * 0.58f).coerceAtMost(0.86f)
     val bottom = (0.04f + dim * 0.22f).coerceAtMost(0.4f)
 
-    Box(Modifier.fillMaxSize().background(palette.scrim.copy(alpha = base)))
+    if (settings.useDefaultWallpaper) {
+        Image(
+            painter = painterResource(R.drawable.default_miku_wallpaper),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(Modifier.fillMaxSize().background(palette.scrim.copy(alpha = dim)))
+    } else {
+        Box(Modifier.fillMaxSize().background(palette.scrim.copy(alpha = base)))
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()

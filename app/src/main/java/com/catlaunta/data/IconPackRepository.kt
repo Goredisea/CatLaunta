@@ -46,7 +46,12 @@ class IconPackRepository(context: Context) {
             }
         }
 
-        found.values.sortedBy { it.label.lowercase(Locale.ROOT) }
+        found.values.sortedWith(
+            compareBy<IconPackInfo>(
+                { it.packageName !in ARCTICONS_PACKAGES },
+                { it.label.lowercase(Locale.ROOT) },
+            ),
+        )
     }
 
     suspend fun drawableFor(
@@ -55,7 +60,11 @@ class IconPackRepository(context: Context) {
     ): Drawable? {
         if (packPackage.isNullOrBlank()) return null
         val data = packData(packPackage) ?: return null
-        val drawableName = data.drawables[component.flattenToString()] ?: return null
+        val drawableName = AppFilter.resolveDrawableName(
+            data.drawables,
+            data.packageDrawables,
+            component.flattenToString(),
+        ) ?: return null
         return data.drawable(packPackage, drawableName)
     }
 
@@ -158,6 +167,7 @@ class IconPackRepository(context: Context) {
         val drawables: Map<String, String>,
         val lastUpdateTime: Long,
     ) {
+        val packageDrawables: Map<String, String> = AppFilter.uniquePackageDrawables(drawables)
         private val resourceIds = mutableMapOf<String, Int>()
 
         fun drawable(packageName: String, drawableName: String): Drawable? {
@@ -175,7 +185,11 @@ class IconPackRepository(context: Context) {
         }
     }
 
-    private companion object {
+    companion object {
+        val ARCTICONS_PACKAGES = setOf(
+            "com.donnnno.arcticons",
+            "com.donnnno.arcticons.you",
+        )
         val THEME_ACTIONS = listOf(
             "org.adw.launcher.THEMES",
             "com.novalauncher.THEME",

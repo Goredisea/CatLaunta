@@ -5,5 +5,6 @@ enum class FontPreset {
     PIXELIFY,
     VT323,
     PRESS_START_2P,
+    PIXELAR,
     CUSTOM,
 }

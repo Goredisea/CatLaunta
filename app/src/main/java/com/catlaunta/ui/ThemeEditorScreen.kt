@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,6 +58,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -326,6 +329,14 @@ private fun PhonePreview(
                     .background(Color(0xFF101223))
                     .border(2.dp, Color.White, RoundedCornerShape(28.dp)),
             ) {
+                if (draft.useDefaultWallpaper) {
+                    Image(
+                        painter = painterResource(R.drawable.default_miku_wallpaper),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -705,6 +716,11 @@ private fun FontPanel(
         title = stringResource(R.string.font_pixelify),
         selected = draft.fontPreset == FontPreset.PIXELIFY,
         onClick = { updateDraft { it.copy(fontPreset = FontPreset.PIXELIFY) } },
+    )
+    RadioRow(
+        title = stringResource(R.string.font_pixelar),
+        selected = draft.fontPreset == FontPreset.PIXELAR,
+        onClick = { updateDraft { it.copy(fontPreset = FontPreset.PIXELAR) } },
     )
     RadioRow(
         title = stringResource(R.string.font_vt323),

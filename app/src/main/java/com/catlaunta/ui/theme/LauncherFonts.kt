@@ -71,12 +71,13 @@ fun resolveLauncherFonts(context: Context, settings: LauncherSettings): Launcher
     val body = when (settings.fontPreset) {
         FontPreset.VT323 -> FontFamily(Font(R.font.vt323_regular))
         FontPreset.PRESS_START_2P -> FontFamily(Font(R.font.press_start_2p_regular))
+        FontPreset.PIXELAR -> FontFamily(Font(R.font.pixelar_regular))
         // PIXELIFY, and a missing/broken custom import: bundled pixel font.
         else -> FontFamily(Font(R.font.pixelify_sans))
     }
     val clock = when (settings.clockStyle) {
         ClockStyle.MINIMAL -> FontFamily.Default
-        ClockStyle.PIXEL_LEGIBLE -> FontFamily(Font(R.font.pixelify_sans))
+        ClockStyle.PIXEL_LEGIBLE -> FontFamily(Font(R.font.pixelar_regular))
         ClockStyle.PIXEL_8BIT -> FontFamily(Font(R.font.press_start_2p_regular))
     }
     return LauncherFonts(clock = clock, body = body)

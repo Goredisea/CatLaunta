@@ -90,6 +90,20 @@ class SettingsRepository(context: Context) {
 
     suspend fun currentSettings(): LauncherSettings = settingsFlow.first()
 
+    suspend fun isMikuThemeMigrated(): Boolean =
+        store.data.first()[MIKU_MIGRATED_KEY] ?: false
+
+    suspend fun setMikuThemeMigrated(migrated: Boolean = true) {
+        store.edit { it[MIKU_MIGRATED_KEY] = migrated }
+    }
+
+    suspend fun isArcticonsAutoApplied(): Boolean =
+        store.data.first()[ARCTICONS_AUTO_KEY] ?: false
+
+    suspend fun setArcticonsAutoApplied(applied: Boolean = true) {
+        store.edit { it[ARCTICONS_AUTO_KEY] = applied }
+    }
+
     suspend fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) {
         store.edit { preferences ->
             preferences.writeSettings(transform(preferences.toLauncherSettings()))
@@ -161,6 +175,7 @@ class SettingsRepository(context: Context) {
                 ?.let { name -> SideRailMode.entries.firstOrNull { it.name == name } }
                 ?: defaults.sideRailMode,
             showMediaWidget = this[SHOW_MEDIA_WIDGET_KEY] ?: defaults.showMediaWidget,
+            useDefaultWallpaper = this[USE_DEFAULT_WALLPAPER_KEY] ?: defaults.useDefaultWallpaper,
             textShadowEnabled = this[TEXT_SHADOW_KEY] ?: defaults.textShadowEnabled,
             uiScale = (this[UI_SCALE_KEY] ?: defaults.uiScale).coerceIn(0.85f, 1.3f),
             textColorPreset = this[TEXT_COLOR_KEY]
@@ -191,6 +206,7 @@ class SettingsRepository(context: Context) {
         this[DOUBLE_TAP_KEY] = settings.doubleTapAction.name
         this[SIDE_RAIL_MODE_KEY] = settings.sideRailMode.name
         this[SHOW_MEDIA_WIDGET_KEY] = settings.showMediaWidget
+        this[USE_DEFAULT_WALLPAPER_KEY] = settings.useDefaultWallpaper
         this[TEXT_SHADOW_KEY] = settings.textShadowEnabled
         this[UI_SCALE_KEY] = settings.uiScale.coerceIn(0.85f, 1.3f)
 
@@ -235,5 +251,8 @@ class SettingsRepository(context: Context) {
         val SWIPE_DOWN_KEY = stringPreferencesKey("gestureSwipeDown")
         val DOUBLE_TAP_KEY = stringPreferencesKey("gestureDoubleTap")
         val SIDE_RAIL_MODE_KEY = stringPreferencesKey("sideRailMode")
+        val USE_DEFAULT_WALLPAPER_KEY = booleanPreferencesKey("useDefaultWallpaper")
+        val MIKU_MIGRATED_KEY = booleanPreferencesKey("miku_theme_v4_migrated")
+        val ARCTICONS_AUTO_KEY = booleanPreferencesKey("arcticons_auto_applied")
     }
 }

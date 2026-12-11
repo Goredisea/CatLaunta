@@ -13,8 +13,8 @@ android {
         applicationId = "com.catlaunta"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "2.5.0"
+        versionCode = 11
+        versionName = "4.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

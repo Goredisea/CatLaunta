@@ -227,7 +227,7 @@ private fun SheetSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
         onCheckedChange = onCheckedChange,
         colors = SwitchDefaults.colors(
             checkedThumbColor = palette.sheet,
-            checkedTrackColor = palette.accent,
+            checkedTrackColor = palette.pinkAccent,
             uncheckedThumbColor = palette.tertiary,
             uncheckedTrackColor = palette.glass,
             uncheckedBorderColor = palette.sheetBorder,

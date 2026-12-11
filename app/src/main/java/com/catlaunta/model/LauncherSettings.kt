@@ -17,12 +17,14 @@ data class LauncherSettings(
     val showMediaWidget: Boolean = true,
     val textShadowEnabled: Boolean = true,
     val uiScale: Float = 1f,
-    val textColorPreset: LauncherColorPreset = LauncherColorPreset.CREAM,
+    val textColorPreset: LauncherColorPreset = LauncherColorPreset.PURE_WHITE,
     val iconPackPackage: String? = null,
     val iconStyleMode: IconStyleMode = IconStyleMode.OUTLINE,
     val tintIconPack: Boolean = false,
-    val fontPreset: FontPreset = FontPreset.PIXELIFY,
+    val fontPreset: FontPreset = FontPreset.PIXELAR,
     val customFontFileName: String? = null,
     val customFontDisplayName: String? = null,
-    val dim: Float = 0.55f,
+    val dim: Float = 0.25f,
+    /** Integrated Miku wallpaper instead of the system wallpaper. */
+    val useDefaultWallpaper: Boolean = true,
 )

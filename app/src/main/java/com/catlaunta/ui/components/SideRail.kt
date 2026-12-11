@@ -197,13 +197,12 @@ private fun WaveRail(
                         scaleX = scale
                         scaleY = scale
                     }
-                    .background(palette.sheet.copy(alpha = 0.94f), CircleShape)
-                    .border(1.dp, palette.sheetBorder, CircleShape),
+                    .background(palette.pinkAccent, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = entries[activeIndex],
-                    color = palette.text,
+                    color = androidx.compose.ui.graphics.Color.White,
                     fontFamily = fonts.body,
                     fontSize = if (entries[activeIndex] == RAIL_HOME) 16.sp else 15.sp,
                     fontWeight = FontWeight.Bold,

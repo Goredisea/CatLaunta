@@ -509,6 +509,17 @@ fun SettingsScreen(
                         }
 
                         SettingsDestination.ADVANCED -> {
+                            item(key = "miku-wallpaper") {
+                                SettingSwitch(
+                                    title = stringResource(R.string.settings_miku_wallpaper),
+                                    checked = settings.useDefaultWallpaper,
+                                    onToggle = {
+                                        viewModel.updateSettings {
+                                            it.copy(useDefaultWallpaper = !it.useDefaultWallpaper)
+                                        }
+                                    },
+                                )
+                            }
                             item(key = "default-launcher") {
                                 Button(
                                     onClick = {
@@ -672,7 +683,7 @@ private fun HubHeader() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(
-            painter = painterResource(R.mipmap.ic_launcher),
+            painter = painterResource(R.drawable.ic_launcher_miku),
             contentDescription = null,
             modifier = Modifier
                 .size(54.dp)
@@ -787,7 +798,7 @@ private fun SettingSwitch(
             onCheckedChange = { onToggle() },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = palette.sheet,
-                checkedTrackColor = palette.accent,
+                checkedTrackColor = palette.pinkAccent,
                 uncheckedThumbColor = palette.tertiary,
                 uncheckedTrackColor = palette.glass,
                 uncheckedBorderColor = palette.sheetBorder,
