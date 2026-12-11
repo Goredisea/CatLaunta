@@ -370,6 +370,31 @@ fun KeyboardGlyphIcon(tint: Color, modifier: Modifier = Modifier.size(26.dp)) {
 }
 
 @Composable
+fun StarOutlineGlyph(
+    tint: Color,
+    modifier: Modifier = Modifier.size(15.dp),
+    strokeDp: Float = 1.8f,
+) {
+    val stroke = with(androidx.compose.ui.platform.LocalDensity.current) { strokeDp.dp.toPx() }
+    Canvas(modifier) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val outer = size.minDimension / 2f - stroke / 2f
+        val inner = outer * 0.48f
+        val path = Path()
+        for (i in 0 until 10) {
+            val radius = if (i % 2 == 0) outer else inner
+            val angle = -Math.PI / 2.0 + i * Math.PI / 5.0
+            val x = cx + (radius * kotlin.math.cos(angle)).toFloat()
+            val y = cy + (radius * kotlin.math.sin(angle)).toFloat()
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        drawPath(path = path, color = tint, style = Stroke(width = stroke))
+    }
+}
+
+@Composable
 fun MoreDotsGlyphIcon(tint: Color) {
     Canvas(Modifier.size(22.dp)) {
         val dotRadius = size.minDimension * 0.09f

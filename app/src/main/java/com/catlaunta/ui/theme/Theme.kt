@@ -85,9 +85,9 @@ fun CatLauntaTheme(
     val densityShadow = if (settings.textShadowEnabled) {
         with(density) {
             Shadow(
-                color = Color.Black.copy(alpha = 0.65f),
-                offset = Offset(1.dp.toPx(), 1.dp.toPx()),
-                blurRadius = 2.dp.toPx(),
+                color = Color.Black.copy(alpha = 0.85f),
+                offset = Offset(1.5.dp.toPx(), 1.5.dp.toPx()),
+                blurRadius = 4.dp.toPx(),
             )
         }
     } else {

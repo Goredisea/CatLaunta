@@ -147,9 +147,9 @@ private fun WaveRail(
         val railHeightPx = with(density) { railHeight.toPx() }
         val topPx = with(density) { top.toPx() }
         val waveRadiusPx = with(density) { 82.dp.toPx() }
-        val basePullPx = with(density) { 50.dp.toPx() }
+        val basePullPx = with(density) { 26.dp.toPx() }
         val stripWidthPx = with(density) { 48.dp.toPx() }
-        val extraPullPx = (inwardPx * 0.35f).coerceIn(0f, basePullPx)
+        val extraPullPx = (inwardPx * 0.35f).coerceIn(0f, with(density) { 14.dp.toPx() })
 
         // Glyphs (visuals only; the touch strip below stays fixed).
         Column(
@@ -183,7 +183,18 @@ private fun WaveRail(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
+                    if (entry == RAIL_HOME) {
+                        StarOutlineGlyph(
+                            tint = palette.text.copy(
+                                alpha = when {
+                                    highlighted -> 1f
+                                    active -> 0.5f
+                                    else -> 0.62f
+                                },
+                            ),
+                            modifier = Modifier.size(15.dp),
+                        )
+                    } else Text(
                         text = entry,
                         color = palette.text.copy(
                             alpha = when {
@@ -231,13 +242,14 @@ private fun WaveRail(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                if (entries[activeIndex] == RAIL_HOME) {
+                    StarOutlineGlyph(
+                        tint = androidx.compose.ui.graphics.Color(0xFF1A1B26),
+                        modifier = Modifier.size(22.dp),
+                    )
+                } else Text(
                     text = entries[activeIndex],
-                    color = if (entries[activeIndex] == RAIL_HOME) {
-                        androidx.compose.ui.graphics.Color(0xFF23233A)
-                    } else {
-                        androidx.compose.ui.graphics.Color.White
-                    },
+                    color = androidx.compose.ui.graphics.Color.White,
                     fontFamily = fonts.body,
                     fontSize = if (entries[activeIndex] == RAIL_HOME) 16.sp else 15.sp,
                     fontWeight = FontWeight.Bold,

@@ -36,7 +36,7 @@ class AppRepository(context: Context) {
     private val iconCache = IconCache()
     private val iconPacks = IconPackRepository(appContext)
     private val fallbackTypeface: Typeface = runCatching {
-        ResourcesCompat.getFont(appContext, R.font.press_start_2p_regular)
+        ResourcesCompat.getFont(appContext, R.font.pixelar_regular)
     }.getOrNull() ?: Typeface.DEFAULT_BOLD
 
     @Volatile
@@ -144,6 +144,11 @@ class AppRepository(context: Context) {
         val packDrawable = iconPacks.drawableFor(style.iconPackPackage, component)
         val bitmap = if (packDrawable != null) {
             renderPackIcon(label, packDrawable, style)
+        } else if (style.iconPackPackage != null) {
+            // Pack selected but this app is not covered by it: only a clean
+            // native monochrome layer may be drawn; otherwise the letter
+            // glyph fallback (never a filled foreground blob).
+            renderUncoveredWithPack(label, resolveInfo, style)
         } else {
             renderSystemIcon(label, resolveInfo, style)
         } ?: return null
@@ -191,6 +196,33 @@ class AppRepository(context: Context) {
             IconStyleMode.OUTLINE -> IconCache.outline(fitted, style.tintArgb)
             IconStyleMode.FILLED, IconStyleMode.ORIGINAL ->
                 IconCache.tint(fitted, style.tintArgb)
+        }
+    }
+
+    private fun renderUncoveredWithPack(
+        label: String,
+        resolveInfo: android.content.pm.ResolveInfo,
+        style: IconStyle,
+    ): Bitmap {
+        val icon = runCatching { resolveInfo.loadIcon(appContext.packageManager) }.getOrNull()
+            ?: return fallback(label, style)
+        val monochrome = if (icon is AdaptiveIconDrawable &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        ) {
+            runCatching { icon.monochrome }.getOrNull()
+        } else {
+            null
+        } ?: return fallback(label, style)
+
+        val raw = IconCache.rasterize(monochrome)
+        if (!IconCache.hasContent(raw) || IconCache.isSolidBlock(raw)) {
+            return fallback(label, style)
+        }
+        val fitted = IconCache.trimAndFit(raw)
+        return when (style.mode) {
+            IconStyleMode.OUTLINE -> IconCache.outline(fitted, style.tintArgb)
+            IconStyleMode.FILLED -> IconCache.tint(fitted, style.tintArgb)
+            IconStyleMode.ORIGINAL -> IconCache.trimAndFit(raw, paddingFraction = 0.02f)
         }
     }
 
