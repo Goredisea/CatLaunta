@@ -1,20 +1,38 @@
 <p align="center">
-  <img src="app/src/main/res/drawable/ic_launcher_miku.png" width="112" alt="CatLaunta">
+  <img src="docs/assets/logo.webp" width="560" alt="CatLaunta">
 </p>
 
-<h1 align="center">CatLaunta</h1>
-<p align="center">Un launcher Android minimalista.</p>
+<p align="center">
+  Launcher Android minimalista, ligero y rápido.<br>
+  Lista de favoritos sobre tu wallpaper, búsqueda instantánea y gestos configurables.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Goredisea/CatLaunta/releases">Descargar</a>
+  ·
+  <a href="https://github.com/Goredisea/CatLaunta/releases">Releases</a>
+</p>
+
+## Características
+
+- **Home** — reloj, multimedia y favoritos sobre el wallpaper del sistema.
+- **Drawer** — todas tus apps por letra o categoría, con riel lateral de ola alfabética.
+- **Búsqueda** — instantánea, con sugerencias, calculadora, contactos y web.
+- **Notificaciones en línea** — vistas previas tocables en tus favoritos, sin abrir cada app.
+- **Gestos configurables** — swipe up/down, doble tap y lanzamiento con clip-reveal.
+- **Backup local** — exporta e importa toda tu configuración en un JSON, sin nube.
 
 ## Descarga
 
-La última versión está en [Releases](https://github.com/Goredisea/CatLaunta/releases).
+La última versión está en [Releases](https://github.com/Goredisea/CatLaunta/releases/latest).
+Instala el APK sobre la versión anterior; no necesitas desinstalar.
 
 ## Compilación
 
-Necesitas JDK 17 y Android SDK 35:
+Requisitos: JDK 17 y Android SDK 35.
 
 ```bash
-./gradlew assembleDebug
+./gradlew assembleDebug testDebugUnitTest
 ```
 
 ## Licencia
