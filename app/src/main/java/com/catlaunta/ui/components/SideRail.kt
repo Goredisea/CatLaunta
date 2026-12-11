@@ -245,7 +245,10 @@ private fun WaveRail(
             }
         }
 
-        if (active) {
+        // Stay composed while the exit spring runs so the bubble fades and
+        // shrinks out on release instead of vanishing in the same frame the
+        // drawer switches back to the full catalog.
+        if (bubbleAnim > 0.001f) {
             val bubbleCenter = (topPx + driftAnim.value + (activeIndex + 0.5f) * cellPx)
                 .coerceIn(
                     topPx + driftAnim.value + cellPx / 2f,
@@ -258,8 +261,8 @@ private fun WaveRail(
                     .offset(x = (-38).dp, y = bubbleYDp)
                     .size(44.dp)
                     .graphicsLayer {
-                        alpha = bubbleAnim
-                        val scale = 0.6f + bubbleAnim * 0.4f
+                        alpha = bubbleAnim.coerceIn(0f, 1f)
+                        val scale = 0.6f + bubbleAnim.coerceIn(0f, 1f) * 0.4f
                         scaleX = scale
                         scaleY = scale
                         translationX = -(basePullPx + extraPullPx) * pullAnim.value

@@ -332,6 +332,8 @@ fun HomeScreen(
         scrollJob?.cancel()
         scrollJob = scope.launch {
             delay(30)
+            // Negative offset lands the header ~2 rows below the top, with
+            // the tail of the previous section still visible above it.
             drawerListState.scrollToItem(target, scrollOffset = -sectionTopOffset)
         }
     }
@@ -352,10 +354,12 @@ fun HomeScreen(
         if (!drawerOpenState.value) onDrawerOpenChange(true)
     }
 
-    // New scrub gesture: the isolated letter view always starts at its header.
+    // New scrub gesture: the isolated letter view starts at its header with
+    // the same -sectionTopOffset as the released full list, so the header
+    // sits ~2 rows below the top in both views, at the exact same place.
     LaunchedEffect(scrubbing) {
         if (scrubbing) {
-            scrubListState.scrollToItem(0)
+            scrubListState.scrollToItem(0, scrollOffset = -sectionTopOffset)
         }
     }
 
@@ -371,7 +375,9 @@ fun HomeScreen(
                 val target = drawerSectionStarts[key]
                 scrubSectionKey = null
                 if (target != null) {
-                    drawerListState.scrollToItem(target, scrollOffset = -sectionTopOffset)
+                    // Negative offset lands the header ~2 rows below the top, with
+            // the tail of the previous section still visible above it.
+            drawerListState.scrollToItem(target, scrollOffset = -sectionTopOffset)
                 }
             }
         }
@@ -580,6 +586,24 @@ fun HomeScreen(
                 jumpToDrawer("cat:${category.name}")
             },
             onScrubbingChanged = { scrubbing = it },
+            onScrubFinished = {
+                // Pre-position the full-list state at the released letter
+                // before it reattaches, so the first full-catalog frame is
+                // already there (no one-frame flash at the old position).
+                // The LaunchedEffect(scrubbing) below re-asserts the same
+                // target as the authoritative fallback.
+                val key = scrubSectionKey
+                if (key != null && key != RAIL_HOME) {
+                    val target = drawerSectionStarts[key]
+                    if (target != null) {
+                        scope.launch {
+                            runCatching {
+                                drawerListState.scrollToItem(target, scrollOffset = -sectionTopOffset)
+                            }
+                        }
+                    }
+                }
+            },
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .graphicsLayer { alpha = railAlpha; translationX = (1f - railAlpha) * railShiftPx }
