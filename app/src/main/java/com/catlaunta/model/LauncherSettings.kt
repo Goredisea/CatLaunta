@@ -17,6 +17,8 @@ data class LauncherSettings(
     val showMediaWidget: Boolean = true,
     val textShadowEnabled: Boolean = true,
     val uiScale: Float = 1f,
+    val fontScale: Float = 1f,
+    val iconSizeDp: Float = 36f,
     val textColorPreset: LauncherColorPreset = LauncherColorPreset.PURE_WHITE,
     val iconPackPackage: String? = null,
     val iconStyleMode: IconStyleMode = IconStyleMode.OUTLINE,

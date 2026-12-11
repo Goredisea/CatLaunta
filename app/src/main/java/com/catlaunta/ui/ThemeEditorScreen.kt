@@ -374,7 +374,7 @@ private fun PhonePreview(
                             app = app,
                             onClick = {},
                             onLongClick = {},
-                            iconSize = (26f * draft.uiScale).dp,
+                            iconSize = (draft.iconSizeDp * 0.65f).dp,
                             labelSize = 13.sp,
                         )
                     }
@@ -718,26 +718,28 @@ private fun PositionSliderBlock(
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     onChange: (Float) -> Unit,
+    step: Float? = null,
+    valueLabel: ((Float) -> String)? = null,
 ) {
     val palette = LocalLauncherPalette.current
-    val step = if (valueRange.endInclusive - valueRange.start > 60f) 4f else 1f
+    val effectiveStep = step ?: if (valueRange.endInclusive - valueRange.start > 60f) 4f else 1f
     AppearanceCardBox {
         Column {
             SliderBlock(
                 title = title,
                 value = value,
                 valueRange = valueRange,
-                valueLabel = "${value.roundToInt()} dp",
+                valueLabel = valueLabel?.invoke(value) ?: "${value.roundToInt()} dp",
                 onChange = onChange,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
             ) {
-                TextButton(onClick = { onChange((value - step).coerceIn(valueRange)) }) {
+                TextButton(onClick = { onChange((value - effectiveStep).coerceIn(valueRange)) }) {
                     Text(text = "−", color = palette.accent, fontSize = 18.sp)
                 }
-                TextButton(onClick = { onChange((value + step).coerceIn(valueRange)) }) {
+                TextButton(onClick = { onChange((value + effectiveStep).coerceIn(valueRange)) }) {
                     Text(text = "+", color = palette.accent, fontSize = 18.sp)
                 }
             }
@@ -901,6 +903,31 @@ private fun IconsPanel(
         enabled = draft.iconPackPackage != null,
         onToggle = { updateDraft { it.copy(tintIconPack = !it.tintIconPack) } },
     )
+
+    var iconSizeExpanded by remember { mutableStateOf(false) }
+    AppearanceCardRow(
+        title = stringResource(R.string.editor_icon_size),
+        subtitle = "${draft.iconSizeDp.roundToInt()} dp",
+        leading = { tint ->
+            Box(
+                Modifier
+                    .size(20.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .border(1.5.dp, tint, RoundedCornerShape(5.dp)),
+            )
+        },
+        onClick = { iconSizeExpanded = !iconSizeExpanded },
+    ) { CardChevron() }
+    AnimatedVisibility(visible = iconSizeExpanded) {
+        PositionSliderBlock(
+            title = stringResource(R.string.editor_icon_size),
+            value = draft.iconSizeDp,
+            valueRange = 24f..52f,
+            step = 2f,
+            valueLabel = { "${it.roundToInt()} dp" },
+            onChange = { updateDraft { settings -> settings.copy(iconSizeDp = it) } },
+        )
+    }
 }
 
 @Composable
@@ -1049,22 +1076,21 @@ private fun FontPanel(
 
     AppearanceCardRow(
         title = stringResource(R.string.editor_font_size),
-        subtitle = "${(draft.uiScale * 100).roundToInt()}%",
+        subtitle = "${(draft.fontScale * 100).roundToInt()}%",
         leading = { tint ->
             Text(text = "A", color = tint, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         },
         onClick = { sizeExpanded = !sizeExpanded },
     ) { CardChevron() }
     AnimatedVisibility(visible = sizeExpanded) {
-        AppearanceCardBox {
-            SliderBlock(
-                title = stringResource(R.string.editor_ui_scale),
-                value = draft.uiScale,
-                valueRange = 0.85f..1.3f,
-                valueLabel = "${(draft.uiScale * 100).roundToInt()}%",
-                onChange = { updateDraft { settings -> settings.copy(uiScale = it) } },
-            )
-        }
+        PositionSliderBlock(
+            title = stringResource(R.string.editor_font_size),
+            value = draft.fontScale,
+            valueRange = 0.75f..1.40f,
+            step = 0.05f,
+            valueLabel = { "${(it * 100).roundToInt()}%" },
+            onChange = { updateDraft { settings -> settings.copy(fontScale = it) } },
+        )
     }
 
     AppearanceCardRow(

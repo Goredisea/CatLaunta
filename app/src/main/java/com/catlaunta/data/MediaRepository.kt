@@ -14,6 +14,7 @@ import android.support.v4.media.session.MediaControllerCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.compose.ui.graphics.asImageBitmap
 import com.catlaunta.model.MediaState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -334,6 +335,11 @@ class MediaRepository(context: Context) {
             canSkipNext = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
             canSkipPrevious = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
             sessionActivity = runCatching { current.sessionActivity }.getOrNull(),
+            albumArt = runCatching {
+                (metadata?.getBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART)
+                    ?: metadata?.getBitmap(MediaMetadataCompat.METADATA_KEY_ART))
+                    ?.asImageBitmap()
+            }.getOrNull(),
         )
     }
 

@@ -15,6 +15,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -32,6 +36,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +64,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.catlaunta.R
 import com.catlaunta.model.AppCategory
@@ -128,6 +134,7 @@ fun HomeScreen(
     onMediaOpenPlayer: () -> Unit,
     onExpandNotifications: () -> Unit,
     onLockScreen: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val palette = LocalLauncherPalette.current
     val homeListState = rememberLazyListState()
@@ -362,6 +369,8 @@ fun HomeScreen(
                     onLaunch = onLaunch,
                     onLongPress = onLongPress,
                     onCloseDrawer = { onDrawerOpenChange(false) },
+                    onOpenSearch = onOpenSearch,
+                    onOpenSettings = onOpenSettings,
                 )
             } else {
                 HomePage(
@@ -395,7 +404,7 @@ fun HomeScreen(
             }
         }
 
-        if (!drawerOpen && settings.showSearchFab) {
+        if (settings.showSearchFab) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -525,7 +534,7 @@ private fun HomePage(
                         onCycleMode = onMediaCycleMode,
                         onOpenPlayer = onMediaOpenPlayer,
                         modifier = Modifier.padding(
-                            start = 58.dp,
+                            start = 0.dp,
                             bottom = settings.favoritesTopSpacingDp.dp,
                         ),
                     )
@@ -588,7 +597,7 @@ private fun HomePage(
                     app = row.app,
                     onClick = { onLaunch(row.app) },
                     onLongClick = { onLongPress(row.app) },
-                    iconSize = (40f * settings.uiScale).dp,
+                    iconSize = settings.iconSizeDp.dp,
                     labelSize = 18.sp,
                     notificationPreview = notificationPreviews[row.app.packageName],
                     hideLabel = settings.hideFavoriteNames,
@@ -606,7 +615,7 @@ private fun HomePage(
                             appCount = count,
                             onClick = { onOpenFolder(folder) },
                             onLongClick = { onOpenFolder(folder) },
-                            iconSize = (40f * settings.uiScale).dp,
+                            iconSize = settings.iconSizeDp.dp,
                             labelSize = 18.sp,
                             hideLabel = settings.hideFavoriteNames,
                             swipeEnabled = true,
@@ -624,7 +633,7 @@ private fun HomePage(
                     app = row.app,
                     onClick = { onLaunch(row.app) },
                     onLongClick = { onLongPress(row.app) },
-                    iconSize = (40f * settings.uiScale).dp,
+                    iconSize = settings.iconSizeDp.dp,
                     labelSize = 18.sp,
                 )
 
@@ -646,7 +655,6 @@ private fun HomePage(
                     onCycleMode = onMediaCycleMode,
                     onOpenPlayer = onMediaOpenPlayer,
                     modifier = Modifier.padding(
-                        start = 58.dp,
                         top = settings.favoritesTopSpacingDp.dp,
                     ),
                 )
@@ -678,6 +686,8 @@ private fun DrawerPage(
     onLaunch: (AppInfo) -> Unit,
     onLongPress: (AppInfo) -> Unit,
     onCloseDrawer: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val density = LocalDensity.current
     val swipeRightThreshold = with(density) { 56.dp.toPx() }
@@ -732,12 +742,39 @@ private fun DrawerPage(
                         app = row.app,
                         onClick = { onLaunch(row.app) },
                         onLongClick = { onLongPress(row.app) },
-                        iconSize = (40f * settings.uiScale).dp,
+                        iconSize = settings.iconSizeDp.dp,
                         labelSize = 18.sp,
                         notificationPreview = notificationPreviews[row.app.packageName],
                     )
                 }
             }
+        item(key = "drawer-footer-label") {
+            Text(
+                text = stringResource(R.string.app_name),
+                color = LocalLauncherPalette.current.tertiary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 24.dp, bottom = 4.dp),
+            )
+        }
+        item(key = "drawer-recent") {
+            DrawerFooterRow(
+                label = stringResource(R.string.search_reason_recent),
+                onClick = onOpenSearch,
+            ) { tint -> com.catlaunta.ui.components.ClockGlyphIcon(tint) }
+        }
+        item(key = "drawer-settings") {
+            DrawerFooterRow(
+                label = stringResource(R.string.settings_title),
+                onClick = onOpenSettings,
+            ) { tint ->
+                Icon(
+                    imageVector = Icons.Filled.Settings,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
         }
         if (settings.drawerDim) {
             Box(
@@ -760,3 +797,32 @@ private fun categoryLabel(category: AppCategory): String = stringResource(
         AppCategory.GAMES -> R.string.category_games
     },
 )
+
+
+@Composable
+private fun DrawerFooterRow(
+    label: String,
+    onClick: () -> Unit,
+    icon: @Composable (Color) -> Unit,
+) {
+    val palette = LocalLauncherPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            icon(palette.text)
+        }
+        Spacer(Modifier.width(16.dp))
+        Text(
+            text = label,
+            color = palette.text,
+            fontSize = 15.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}

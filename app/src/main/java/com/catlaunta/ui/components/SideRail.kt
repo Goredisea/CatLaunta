@@ -146,7 +146,7 @@ private fun WaveRail(
         val cellPx = with(density) { cell.toPx() }
         val railHeightPx = with(density) { railHeight.toPx() }
         val topPx = with(density) { top.toPx() }
-        val waveRadiusPx = with(density) { 82.dp.toPx() }
+        val waveRadiusPx = with(density) { 76.dp.toPx() }
         val basePullPx = with(density) { 26.dp.toPx() }
         val stripWidthPx = with(density) { 48.dp.toPx() }
         val extraPullPx = (inwardPx * 0.35f).coerceIn(0f, with(density) { 14.dp.toPx() })
@@ -189,7 +189,7 @@ private fun WaveRail(
                                 alpha = when {
                                     highlighted -> 1f
                                     active -> 0.5f
-                                    else -> 0.62f
+                                    else -> 0.72f
                                 },
                             ),
                             modifier = Modifier.size(15.dp),

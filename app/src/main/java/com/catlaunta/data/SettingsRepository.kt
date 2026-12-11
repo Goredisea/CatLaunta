@@ -255,6 +255,8 @@ class SettingsRepository(context: Context) {
             calculatorEnabled = this[CALCULATOR_ENABLED_KEY] ?: defaults.calculatorEnabled,
             textShadowEnabled = this[TEXT_SHADOW_KEY] ?: defaults.textShadowEnabled,
             uiScale = (this[UI_SCALE_KEY] ?: defaults.uiScale).coerceIn(0.85f, 1.3f),
+            fontScale = (this[FONT_SCALE_KEY] ?: defaults.fontScale).coerceIn(0.75f, 1.4f),
+            iconSizeDp = (this[ICON_SIZE_DP_KEY] ?: defaults.iconSizeDp).coerceIn(24f, 52f),
             textColorPreset = this[TEXT_COLOR_KEY]
                 ?.let { name -> LauncherColorPreset.entries.firstOrNull { it.name == name } }
                 ?: defaults.textColorPreset,
@@ -300,6 +302,8 @@ class SettingsRepository(context: Context) {
         this[CALCULATOR_ENABLED_KEY] = settings.calculatorEnabled
         this[TEXT_SHADOW_KEY] = settings.textShadowEnabled
         this[UI_SCALE_KEY] = settings.uiScale.coerceIn(0.85f, 1.3f)
+        this[FONT_SCALE_KEY] = settings.fontScale.coerceIn(0.75f, 1.4f)
+        this[ICON_SIZE_DP_KEY] = settings.iconSizeDp.coerceIn(24f, 52f)
 
         this[TEXT_COLOR_KEY] = settings.textColorPreset.name
         settings.iconPackPackage?.let { this[ICON_PACK_KEY] = it } ?: remove(ICON_PACK_KEY)
@@ -327,6 +331,8 @@ class SettingsRepository(context: Context) {
         val SHOW_MEDIA_WIDGET_KEY = booleanPreferencesKey("showMediaWidget")
         val TEXT_SHADOW_KEY = booleanPreferencesKey("textShadowEnabled")
         val UI_SCALE_KEY = floatPreferencesKey("uiScale")
+        val FONT_SCALE_KEY = floatPreferencesKey("font_scale")
+        val ICON_SIZE_DP_KEY = floatPreferencesKey("icon_size_dp")
         val TEXT_COLOR_KEY = stringPreferencesKey("textColorPreset")
         val ICON_PACK_KEY = stringPreferencesKey("iconPackPackage")
         val ICON_STYLE_MODE_KEY = stringPreferencesKey("iconStyleMode")

@@ -92,7 +92,7 @@ import com.catlaunta.ui.theme.LocalLauncherShadow
 fun SearchOverlay(
     apps: List<AppInfo>,
     favoriteApps: List<AppInfo>,
-    uiScale: Float = 1f,
+    iconSizeDp: Float = 36f,
     settings: LauncherSettings,
     recentPackages: List<String>,
     searchCounts: Map<String, Int>,
@@ -235,6 +235,7 @@ fun SearchOverlay(
                         items(section.apps, key = { "sug:${section.reasonKey}:${it.key}" }) { app ->
                             SearchResultRow(
                                 title = app.label,
+                                iconSizeDp = iconSizeDp,
                                 subtitle = reasonLabel(section.reasonKey),
                                 icon = { boxModifier ->
                                     Image(
@@ -257,6 +258,7 @@ fun SearchOverlay(
                         items(favoriteApps, key = { "fav:${it.key}" }) { app ->
                             SearchResultRow(
                                 title = app.label,
+                                iconSizeDp = iconSizeDp,
                                 subtitle = notificationPreviews[app.packageName],
                                 icon = { boxModifier ->
                                     Image(
@@ -277,6 +279,7 @@ fun SearchOverlay(
                     items(apps, key = { "result:${it.key}" }) { app ->
                         SearchResultRow(
                             title = app.label,
+                            iconSizeDp = iconSizeDp,
                             subtitle = notificationPreviews[app.packageName],
                             icon = { boxModifier ->
                                 Image(
@@ -295,6 +298,7 @@ fun SearchOverlay(
                         item(key = "calculator-result") {
                             SearchResultRow(
                                 title = calculation,
+                                iconSizeDp = iconSizeDp,
                                 subtitle = query.trim(),
                                 icon = { boxModifier ->
                                     Box(boxModifier, contentAlignment = Alignment.Center) {
@@ -320,6 +324,7 @@ fun SearchOverlay(
                     items(ranked, key = { "result:${it.key}" }) { app ->
                         SearchResultRow(
                             title = app.label,
+                            iconSizeDp = iconSizeDp,
                             subtitle = notificationPreviews[app.packageName],
                             icon = { boxModifier ->
                                 Image(
@@ -336,6 +341,7 @@ fun SearchOverlay(
                     items(contactHits, key = { "contact:${it.number}" }) { contact ->
                         SearchResultRow(
                             title = contact.name,
+                            iconSizeDp = iconSizeDp,
                             subtitle = contact.number.ifBlank { stringResource(R.string.search_contact_subtitle) },
                             icon = { boxModifier ->
                                 Box(boxModifier, contentAlignment = Alignment.Center) {
@@ -369,6 +375,7 @@ fun SearchOverlay(
                         item(key = "web-search") {
                             SearchResultRow(
                                 title = stringResource(R.string.search_web_for, query.trim()),
+                                iconSizeDp = iconSizeDp,
                                 subtitle = null,
                                 icon = { boxModifier ->
                                     Box(boxModifier, contentAlignment = Alignment.Center) {
@@ -443,6 +450,7 @@ private fun reasonLabel(reasonKey: String): String = stringResource(
 @Composable
 private fun SearchResultRow(
     title: String,
+    iconSizeDp: Float = 36f,
     subtitle: String?,
     icon: @Composable (Modifier) -> Unit,
     onClick: () -> Unit,
@@ -462,7 +470,7 @@ private fun SearchResultRow(
             .padding(horizontal = 4.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        icon(Modifier.size(40.dp))
+        icon(Modifier.size(iconSizeDp.dp))
         Spacer(Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(

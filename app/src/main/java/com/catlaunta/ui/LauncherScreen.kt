@@ -194,6 +194,7 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
                 onMediaOpenPlayer = viewModel::openMediaPlayer,
                 onExpandNotifications = { viewModel.expandNotifications() },
                 onLockScreen = { viewModel.lockScreen() },
+                onOpenSettings = { openSettings() },
             )
         }
 
@@ -201,7 +202,7 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
             SearchOverlay(
                 apps = visibleApps,
                 favoriteApps = favoriteApps,
-                uiScale = settings.uiScale,
+                iconSizeDp = settings.iconSizeDp,
                 settings = settings,
                 recentPackages = searchRecent,
                 searchCounts = searchCounts,

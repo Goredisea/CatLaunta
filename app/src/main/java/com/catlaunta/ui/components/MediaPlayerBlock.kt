@@ -1,6 +1,9 @@
 package com.catlaunta.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -10,18 +13,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,30 +79,59 @@ fun MediaPlayerBlock(
     }
 
     Column(modifier = modifier) {
-        Text(
-            text = state.title,
-            color = palette.text,
-            fontFamily = fonts.body,
-            fontSize = 18.sp,
-            lineHeight = 22.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Clip,
-            style = TextStyle(shadow = LocalLauncherShadow.current),
-            modifier = Modifier.basicMarquee(),
-        )
-        if (state.subtitle.isNotBlank()) {
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = state.subtitle,
-                color = palette.text.copy(alpha = 0.80f),
-                fontFamily = fonts.body,
-                fontSize = 13.sp,
-                lineHeight = 17.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Clip,
-                style = TextStyle(shadow = LocalLauncherShadow.current),
-                modifier = Modifier.basicMarquee(),
-            )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                    .background(palette.glass)
+                    .clickable { onOpenPlayer() },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (state.albumArt != null) {
+                    Image(
+                        bitmap = state.albumArt,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    CategoryGlyphIcon(
+                        category = com.catlaunta.model.AppCategory.AUDIO,
+                        tint = palette.text,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = state.title,
+                    color = palette.text,
+                    fontFamily = fonts.body,
+                    fontSize = 17.sp,
+                    lineHeight = 21.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip,
+                    style = TextStyle(shadow = LocalLauncherShadow.current),
+                    modifier = Modifier.basicMarquee(),
+                )
+                if (state.subtitle.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = state.subtitle,
+                        color = palette.text.copy(alpha = 0.80f),
+                        fontFamily = fonts.body,
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Clip,
+                        style = TextStyle(shadow = LocalLauncherShadow.current),
+                        modifier = Modifier.basicMarquee(),
+                    )
+                }
+            }
         }
 
         Row(

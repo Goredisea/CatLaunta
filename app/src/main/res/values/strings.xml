@@ -190,6 +190,7 @@
     <string name="editor_custom_subtitle">Custom imported font</string>
     <string name="editor_add_font">Add font</string>
     <string name="editor_font_size">Font size</string>
+    <string name="editor_icon_size">Icon size</string>
     <string name="editor_text_color">Text color</string>
     <string name="settings_global_title">Global settings</string>
     <string name="settings_global_subtitle">These settings apply everywhere, not just the home screen.</string>

@@ -87,7 +87,7 @@ fun CatLauntaTheme(
             Shadow(
                 color = Color.Black.copy(alpha = 0.85f),
                 offset = Offset(1.5.dp.toPx(), 1.5.dp.toPx()),
-                blurRadius = 4.dp.toPx(),
+                blurRadius = 3.dp.toPx(),
             )
         }
     } else {
@@ -134,7 +134,7 @@ fun CatLauntaTheme(
             LocalLauncherPalette provides palette,
             LocalLauncherFonts provides fonts,
             LocalLauncherShadow provides densityShadow,
-            LocalDensity provides Density(density.density, settings.uiScale),
+            LocalDensity provides Density(density.density, settings.fontScale),
             LocalTextStyle provides typography.bodyLarge,
         ) {
             content()

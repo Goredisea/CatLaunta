@@ -1,6 +1,7 @@
 package com.catlaunta.model
 
 import android.app.PendingIntent
+import androidx.compose.ui.graphics.ImageBitmap
 
 /**
  * Immutable snapshot of the media session shown in the home player block.
@@ -20,4 +21,5 @@ data class MediaState(
     val canSkipNext: Boolean,
     val canSkipPrevious: Boolean,
     val sessionActivity: PendingIntent?,
+    val albumArt: ImageBitmap? = null,
 )
