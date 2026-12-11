@@ -1,7 +1,9 @@
 package com.catlaunta.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,11 +20,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,6 +45,7 @@ import com.catlaunta.model.SideRailMode
 import com.catlaunta.ui.theme.LocalLauncherFonts
 import com.catlaunta.ui.theme.LocalLauncherPalette
 import com.catlaunta.ui.theme.LocalLauncherShadow
+import kotlinx.coroutines.launch
 import kotlin.math.exp
 
 /** Top entry that scrolls back to favorites (home). */
@@ -134,14 +139,36 @@ private fun WaveRail(
         var active by remember { mutableStateOf(false) }
         var activeIndex by remember { mutableIntStateOf(0) }
         var fingerY by remember { mutableFloatStateOf(0f) }
-        var driftPx by remember { mutableFloatStateOf(0f) }
         var inwardPx by remember { mutableFloatStateOf(0f) }
 
-        val wave by animateFloatAsState(
-            targetValue = if (active) 1f else 0f,
-            animationSpec = spring(dampingRatio = 0.78f, stiffness = 550f),
-            label = "waveAlphabet",
-        )
+        // Horizontal pull: springy while scrubbing, but on release it must
+        // settle straight back to exactly 0 with a plain 120 ms tween — no
+        // spring overshoot/rebound, no residual offset when idle.
+        val pullAnim = remember { Animatable(0f) }
+        LaunchedEffect(active) {
+            if (active) {
+                pullAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 550f),
+                )
+            } else {
+                pullAnim.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 120),
+                )
+            }
+        }
+        // Same settle for the vertical joystick drift: tween back to 0.
+        val driftAnim = remember { Animatable(0f) }
+        val driftScope = rememberCoroutineScope()
+        LaunchedEffect(active) {
+            if (!active) {
+                driftAnim.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 120),
+                )
+            }
+        }
         val bubbleAnim by animateFloatAsState(
             targetValue = if (active) 1f else 0f,
             animationSpec = spring(dampingRatio = 0.72f, stiffness = 600f),
@@ -162,7 +189,7 @@ private fun WaveRail(
                 .align(Alignment.TopEnd)
                 .offset(y = top)
                 .width(30.dp)
-                .graphicsLayer { translationY = driftPx },
+                .graphicsLayer { translationY = driftAnim.value },
         ) {
             entries.forEachIndexed { index, entry ->
                 val highlighted = if (active) {
@@ -170,18 +197,18 @@ private fun WaveRail(
                 } else {
                     entry == (selectedLetter ?: RAIL_HOME)
                 }
-                val glyphCenter = topPx + driftPx + (index + 0.5f) * cellPx
-                val distance = glyphCenter - (fingerY + driftPx)
-                val gaussian = if (active) {
-                    exp(-(distance * distance) / (2f * waveRadiusPx * waveRadiusPx))
-                } else {
-                    0f
-                }
+                val glyphCenter = topPx + driftAnim.value + (index + 0.5f) * cellPx
+                val distance = glyphCenter - (fingerY + driftAnim.value)
+                // Always evaluated (against the last finger position) so the
+                // 120 ms settle tween can glide the pull back to exactly 0
+                // on release instead of snapping; pullAnim is 0 when idle.
+                val gaussian = exp(-(distance * distance) / (2f * waveRadiusPx * waveRadiusPx))
                 Box(
                     modifier = Modifier
                         .size(width = 30.dp, height = cell)
                         .graphicsLayer {
-                            translationX = -(basePullPx + extraPullPx) * gaussian * wave
+                            translationX = if (pullAnim.value == 0f) 0f else
+                                -(basePullPx + extraPullPx) * gaussian * pullAnim.value
                             val scale = if (highlighted) 1.25f else 1f
                             scaleX = scale
                             scaleY = scale
@@ -204,7 +231,7 @@ private fun WaveRail(
                         color = palette.text.copy(
                             alpha = when {
                                 highlighted -> 1f
-                                active -> (0.72f + 0.28f * gaussian * wave).coerceIn(0.72f, 1f)
+                                active -> (0.72f + 0.28f * gaussian * pullAnim.value).coerceIn(0.72f, 1f)
                                 else -> 0.72f
                             },
                         ),
@@ -219,10 +246,10 @@ private fun WaveRail(
         }
 
         if (active) {
-            val bubbleCenter = (topPx + driftPx + (activeIndex + 0.5f) * cellPx)
+            val bubbleCenter = (topPx + driftAnim.value + (activeIndex + 0.5f) * cellPx)
                 .coerceIn(
-                    topPx + driftPx + cellPx / 2f,
-                    topPx + driftPx + railHeightPx - cellPx / 2f,
+                    topPx + driftAnim.value + cellPx / 2f,
+                    topPx + driftAnim.value + railHeightPx - cellPx / 2f,
                 )
             val bubbleYDp = with(density) { (bubbleCenter - 22.dp.toPx()).toDp() }
             Box(
@@ -235,7 +262,7 @@ private fun WaveRail(
                         val scale = 0.6f + bubbleAnim * 0.4f
                         scaleX = scale
                         scaleY = scale
-                        translationX = -(basePullPx + extraPullPx) * wave
+                        translationX = -(basePullPx + extraPullPx) * pullAnim.value
                     }
                     .background(
                         if (entries[activeIndex] == RAIL_HOME) {
@@ -275,7 +302,7 @@ private fun WaveRail(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var lastIndex = -1
-                        var driftState = driftPx
+                        var driftState = driftAnim.value
                         var scrubbingNotified = false
                         active = true
                         try {
@@ -287,7 +314,10 @@ private fun WaveRail(
                                 }
                                 val rawY = change.position.y
                                 driftState = alphabetDriftAt(rawY, touchHeightPx, driftState, enabled = true)
-                                driftPx = driftState
+                                // snapTo is a restricted-suspend call inside
+                                // the gesture scope; hop via the composition
+                                // scope (main dispatcher preserves order).
+                                driftScope.launch { driftAnim.snapTo(driftState) }
                                 val effectiveY = (rawY - driftState).coerceIn(0f, touchHeightPx)
                                 fingerY = effectiveY
                                 inwardPx = (stripWidthPx - change.position.x).coerceAtLeast(0f)
@@ -312,9 +342,12 @@ private fun WaveRail(
                                 change = next
                             }
                         } finally {
+                            // Pull and drift settle back to 0 via the
+                            // LaunchedEffect(active) tweens above. inwardPx
+                            // is intentionally kept: resetting it here would
+                            // snap the extra pull mid-settle; the next touch
+                            // overwrites it and it is inert while pull is 0.
                             active = false
-                            driftPx = 0f
-                            inwardPx = 0f
                             currentOnScrubbingChanged(false)
                             currentOnScrubFinished()
                         }

@@ -776,6 +776,7 @@ private fun HomePage(
                     onLongClick = { onLongPress(row.app) },
                     iconSize = settings.iconSizeDp.dp,
                     labelSize = 16.sp,
+                    verticalPadding = settings.appItemSpacingDp.dp,
                     notificationPreview = subtitle,
                     onNotificationTap = detail?.let { d -> { onOpenNotification(d.key) } },
                     onNotificationDismiss = detail?.let { d -> { onDismissNotification(d.key) } },
@@ -815,6 +816,7 @@ private fun HomePage(
                     onLongClick = { onLongPress(row.app) },
                     iconSize = settings.iconSizeDp.dp,
                     labelSize = 16.sp,
+                    verticalPadding = settings.appItemSpacingDp.dp,
                 )
 
                 HomeRow.FavoritesHint -> FavoritesHint(
@@ -943,6 +945,7 @@ private fun DrawerPage(
                         onLongClick = { onLongPress(row.app) },
                         iconSize = settings.iconSizeDp.dp,
                         labelSize = 16.sp,
+                    verticalPadding = settings.appItemSpacingDp.dp,
                         notificationPreview = notificationPreviews[row.app.packageName],
                         // Placement animation lets rows glide between the
                         // scrub-isolated view and the full catalog on release.

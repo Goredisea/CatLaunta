@@ -72,6 +72,8 @@ fun AppRow(
     modifier: Modifier = Modifier,
     iconSize: Dp = 38.dp,
     labelSize: TextUnit = 18.sp,
+    /** Vertical padding inside the row; smaller = apps sit closer together. */
+    verticalPadding: Dp = 7.dp,
     notificationPreview: String? = null,
     onNotificationTap: (() -> Unit)? = null,
     onNotificationDismiss: (() -> Unit)? = null,
@@ -97,7 +99,7 @@ fun AppRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 54.dp)
+            .heightIn(min = iconSize + verticalPadding * 2)
             .clip(RoundedCornerShape(16.dp))
             .background(background)
             .combinedClickable(
@@ -106,7 +108,7 @@ fun AppRow(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .padding(vertical = 7.dp),
+            .padding(vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(

@@ -346,6 +346,7 @@ class SettingsRepository(context: Context) {
             clockHorizontalOffsetDp = (this[CLOCK_H_OFFSET_KEY] ?: defaults.clockHorizontalOffsetDp).coerceIn(-28f, 80f),
             favoritesTopSpacingDp = (this[FAVORITES_TOP_SPACING_KEY] ?: defaults.favoritesTopSpacingDp).coerceIn(0f, 80f),
             favoriteItemSpacingDp = (this[FAVORITE_ITEM_SPACING_KEY] ?: defaults.favoriteItemSpacingDp).coerceIn(0f, 20f),
+            appItemSpacingDp = (this[APP_ITEM_SPACING_KEY] ?: defaults.appItemSpacingDp).coerceIn(0f, 12f),
             mediaWidgetPosition = this[MEDIA_WIDGET_POSITION_KEY]
                 ?.let { name -> WidgetPosition.entries.firstOrNull { it.name == name } }
                 ?: defaults.mediaWidgetPosition,
@@ -396,6 +397,7 @@ class SettingsRepository(context: Context) {
         this[CLOCK_H_OFFSET_KEY] = settings.clockHorizontalOffsetDp.coerceIn(-28f, 80f)
         this[FAVORITES_TOP_SPACING_KEY] = settings.favoritesTopSpacingDp.coerceIn(0f, 80f)
         this[FAVORITE_ITEM_SPACING_KEY] = settings.favoriteItemSpacingDp.coerceIn(0f, 20f)
+        this[APP_ITEM_SPACING_KEY] = settings.appItemSpacingDp.coerceIn(0f, 12f)
         this[MEDIA_WIDGET_POSITION_KEY] = settings.mediaWidgetPosition.name
         this[SHOW_SEARCH_FAB_KEY] = settings.showSearchFab
         this[WEB_SUGGESTIONS_KEY] = settings.webSuggestionsEnabled
@@ -458,6 +460,7 @@ class SettingsRepository(context: Context) {
         val CLOCK_H_OFFSET_KEY = floatPreferencesKey("clockHorizontalOffsetDp")
         val FAVORITES_TOP_SPACING_KEY = floatPreferencesKey("favoritesTopSpacingDp")
         val FAVORITE_ITEM_SPACING_KEY = floatPreferencesKey("favoriteItemSpacingDp")
+        val APP_ITEM_SPACING_KEY = floatPreferencesKey("app_item_spacing_dp")
         val MEDIA_WIDGET_POSITION_KEY = stringPreferencesKey("mediaWidgetPosition")
         val SHOW_SEARCH_FAB_KEY = booleanPreferencesKey("showSearchFab")
         val WEB_SUGGESTIONS_KEY = booleanPreferencesKey("webSuggestionsEnabled")

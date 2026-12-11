@@ -37,6 +37,8 @@ data class LauncherSettings(
     val clockHorizontalOffsetDp: Float = 0f,
     val favoritesTopSpacingDp: Float = 12f,
     val favoriteItemSpacingDp: Float = 6f,
+    /** Vertical padding inside each app row (Templates → Icons → App spacing). */
+    val appItemSpacingDp: Float = 4f,
     val mediaWidgetPosition: WidgetPosition = WidgetPosition.BELOW_CLOCK,
     val showSearchFab: Boolean = true,
     val webSuggestionsEnabled: Boolean = true,

@@ -378,6 +378,7 @@ private fun PhonePreview(
                             onLongClick = {},
                             iconSize = (draft.iconSizeDp * 0.65f).dp,
                             labelSize = 13.sp,
+                            verticalPadding = draft.appItemSpacingDp.dp,
                         )
                     }
                 }
@@ -929,6 +930,31 @@ private fun IconsPanel(
             step = 2f,
             valueLabel = { "${it.roundToInt()} dp" },
             onChange = { updateDraft { settings -> settings.copy(iconSizeDp = it) } },
+        )
+    }
+
+    var appSpacingExpanded by remember { mutableStateOf(false) }
+    AppearanceCardRow(
+        title = stringResource(R.string.editor_app_spacing),
+        subtitle = "${draft.appItemSpacingDp.roundToInt()} dp",
+        leading = { tint ->
+            Box(
+                Modifier
+                    .size(20.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .border(1.5.dp, tint, RoundedCornerShape(5.dp)),
+            )
+        },
+        onClick = { appSpacingExpanded = !appSpacingExpanded },
+    ) { CardChevron() }
+    AnimatedVisibility(visible = appSpacingExpanded) {
+        PositionSliderBlock(
+            title = stringResource(R.string.editor_app_spacing),
+            value = draft.appItemSpacingDp,
+            valueRange = 0f..12f,
+            step = 1f,
+            valueLabel = { "${it.roundToInt()} dp" },
+            onChange = { updateDraft { settings -> settings.copy(appItemSpacingDp = it) } },
         )
     }
 }
