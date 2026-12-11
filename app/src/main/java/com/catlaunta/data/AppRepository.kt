@@ -109,6 +109,25 @@ class AppRepository(context: Context) {
             .getOrDefault(false)
     }
 
+    @Volatile
+    private var cachedArcticonsPackage: String? = null
+    @Volatile
+    private var arcticonsResolved = false
+
+    private suspend fun arcticonsPackage(style: IconStyle): String? {
+        if (style.iconPackPackage in IconPackRepository.ARCTICONS_PACKAGES) {
+            return style.iconPackPackage
+        }
+        if (!arcticonsResolved) {
+            arcticonsResolved = true
+            cachedArcticonsPackage = runCatching { iconPacks.loadInstalledPacks() }
+                .getOrDefault(emptyList())
+                .firstOrNull { it.packageName in IconPackRepository.ARCTICONS_PACKAGES }
+                ?.packageName
+        }
+        return cachedArcticonsPackage
+    }
+
     fun invalidateIcon(packageName: String) {
         iconCache.invalidate(packageName)
         iconPacks.invalidate(packageName)
@@ -137,20 +156,34 @@ class AppRepository(context: Context) {
             append(style.tintArgb).append('|')
             append(style.iconPackPackage).append('|')
             append(style.mode.name).append('|')
-            append(style.tintIconPack)
+            append(style.tintIconPack).append('|')
+            append(style.iconOverrides[packageName] ?: "auto")
         }
         iconCache.get(key)?.let { return it }
 
-        val packDrawable = iconPacks.drawableFor(style.iconPackPackage, component)
+        val override = style.iconOverrides[packageName]
+        if (override == "letter") {
+            val image = IconCache.asImage(fallback(label, style))
+            iconCache.put(key, image)
+            return image
+        }
+        val effectiveStyle = when (override) {
+            "original" -> style.copy(mode = IconStyleMode.ORIGINAL)
+            "arcticons" -> style.copy(
+                iconPackPackage = arcticonsPackage(style) ?: style.iconPackPackage,
+            )
+            else -> style
+        }
+        val packDrawable = iconPacks.drawableFor(effectiveStyle.iconPackPackage, component)
         val bitmap = if (packDrawable != null) {
-            renderPackIcon(label, packDrawable, style)
-        } else if (style.iconPackPackage != null) {
+            renderPackIcon(label, packDrawable, effectiveStyle)
+        } else if (effectiveStyle.iconPackPackage != null) {
             // Pack selected but this app is not covered by it: only a clean
             // native monochrome layer may be drawn; otherwise the letter
             // glyph fallback (never a filled foreground blob).
-            renderUncoveredWithPack(label, resolveInfo, style)
+            renderUncoveredWithPack(label, resolveInfo, effectiveStyle)
         } else {
-            renderSystemIcon(label, resolveInfo, style)
+            renderSystemIcon(label, resolveInfo, effectiveStyle)
         } ?: return null
 
         val image = IconCache.asImage(bitmap)

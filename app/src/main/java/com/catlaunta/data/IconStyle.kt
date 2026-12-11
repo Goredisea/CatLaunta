@@ -9,6 +9,8 @@ data class IconStyle(
     val mode: IconStyleMode,
     val iconPackPackage: String?,
     val tintIconPack: Boolean,
+    /** Per-app render overrides: "arcticons", "letter" or "original". */
+    val iconOverrides: Map<String, String> = emptyMap(),
 )
 
 fun LauncherSettings.toIconStyle(): IconStyle = IconStyle(

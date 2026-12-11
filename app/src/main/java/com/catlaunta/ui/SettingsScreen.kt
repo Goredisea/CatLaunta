@@ -83,6 +83,7 @@ import com.catlaunta.ui.components.MountainGlyphIcon
 import com.catlaunta.ui.theme.LocalLauncherFonts
 import com.catlaunta.ui.theme.LocalLauncherPalette
 import com.catlaunta.ui.theme.LocalLauncherShadow
+import kotlinx.coroutines.launch
 
 private enum class SettingsDestination {
     HUB,
@@ -114,6 +115,53 @@ fun SettingsScreen(
     val notificationAccess by viewModel.notificationAccessEnabled.collectAsState()
     val accessibilityAccess by viewModel.accessibilityEnabled.collectAsState()
     val hiddenNames by viewModel.hiddenPackageNames.collectAsState()
+    val searchCounts by viewModel.searchCounts.collectAsState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val exportBackupLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val ok = runCatching {
+                    val json = viewModel.exportBackupJson()
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+                        ?: error("no stream")
+                    true
+                }.getOrDefault(false)
+                Toast.makeText(
+                    context,
+                    context.getString(
+                        if (ok) R.string.settings_backup_done else R.string.settings_backup_failed,
+                    ),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+    val importBackupLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val json = runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                }.getOrNull()
+                if (json == null) {
+                    Toast.makeText(context, R.string.settings_restore_failed, Toast.LENGTH_SHORT).show()
+                } else {
+                    viewModel.importBackupJson(json) { ok ->
+                        Toast.makeText(
+                            context,
+                            context.getString(
+                                if (ok) R.string.settings_restore_done else R.string.settings_restore_failed,
+                            ),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+            }
+        }
+    }
     val hiddenApps = remember(apps, hiddenNames) {
         apps.filter { it.packageName in hiddenNames }
     }
@@ -157,6 +205,8 @@ fun SettingsScreen(
             editingFavorites -> FavoritesEditorScreen(
                 apps = visibleApps,
                 favoriteApps = favoriteApps,
+                searchCounts = searchCounts,
+                onSortByUsage = viewModel::sortFavoritesByUsage,
                 onClose = { editingFavorites = false },
                 onToggleFavorite = { app -> viewModel.toggleFavorite(app.packageName) },
                 onMove = { app, direction -> viewModel.moveFavorite(app.packageName, direction) },
@@ -626,6 +676,40 @@ fun SettingsScreen(
                                         }.onFailure {
                                             Toast.makeText(context, "No wallpaper app found", Toast.LENGTH_SHORT).show()
                                         }
+                                    },
+                                )
+                            }
+                            item(key = "adv-backup-export") {
+                                AdvancedRow(
+                                    title = stringResource(R.string.settings_backup_export),
+                                    subtitle = stringResource(R.string.settings_backup_export_sub),
+                                    leading = { tint ->
+                                        Icon(
+                                            imageVector = Icons.Filled.Star,
+                                            contentDescription = null,
+                                            tint = tint,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    },
+                                    onClick = {
+                                        exportBackupLauncher.launch("catlaunta-backup.json")
+                                    },
+                                )
+                            }
+                            item(key = "adv-backup-import") {
+                                AdvancedRow(
+                                    title = stringResource(R.string.settings_backup_import),
+                                    subtitle = stringResource(R.string.settings_backup_import_sub),
+                                    leading = { tint ->
+                                        Icon(
+                                            imageVector = Icons.Filled.Refresh,
+                                            contentDescription = null,
+                                            tint = tint,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    },
+                                    onClick = {
+                                        importBackupLauncher.launch(arrayOf("application/json", "*/*"))
                                     },
                                 )
                             }

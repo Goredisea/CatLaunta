@@ -84,6 +84,15 @@ class LauncherViewModel(
     private val _searchCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
     val searchCounts: StateFlow<Map<String, Int>> = _searchCounts.asStateFlow()
 
+    private val _appIconOverrides = MutableStateFlow<Map<String, String>>(emptyMap())
+    val appIconOverrides: StateFlow<Map<String, String>> = _appIconOverrides.asStateFlow()
+
+    private val _popupHiddenRows = MutableStateFlow<Set<String>>(emptySet())
+    val popupHiddenRows: StateFlow<Set<String>> = _popupHiddenRows.asStateFlow()
+
+    private val _musicApps = MutableStateFlow<Set<String>>(emptySet())
+    val musicApps: StateFlow<Set<String>> = _musicApps.asStateFlow()
+
     private val _accessibilityEnabled = MutableStateFlow(false)
     val accessibilityEnabled: StateFlow<Boolean> = _accessibilityEnabled.asStateFlow()
 
@@ -171,6 +180,18 @@ class LauncherViewModel(
         viewModelScope.launch {
             preferences.searchCountsFlow.collect { _searchCounts.value = it }
         }
+        viewModelScope.launch {
+            preferences.appIconOverridesFlow.collect { _appIconOverrides.value = it }
+        }
+        viewModelScope.launch {
+            preferences.popupHiddenRowsFlow.collect { _popupHiddenRows.value = it }
+        }
+        viewModelScope.launch {
+            preferences.musicAppsFlow.collect { packages ->
+                _musicApps.value = packages
+                mediaRepository.setPreferredMusicPackages(packages)
+            }
+        }
         reload()
         refreshIconPacks()
         mediaRepository.start()
@@ -210,7 +231,7 @@ class LauncherViewModel(
         reloadJob?.cancel()
         reloadJob = viewModelScope.launch {
             _isLoading.value = true
-            val style = _settings.value.toIconStyle()
+            val style = _settings.value.toIconStyle().copy(iconOverrides = _appIconOverrides.value)
             val loaded = runCatching { repository.loadApps(style) }.getOrDefault(_apps.value)
             _apps.value = loaded
             _isLoading.value = false
@@ -326,6 +347,63 @@ class LauncherViewModel(
     fun expandNotifications(): Boolean = mediaRepository.expandNotifications()
 
     fun lockScreen(): Boolean = mediaRepository.lockScreen()
+
+    fun setAppIconOverride(packageName: String, override: String?) {
+        val updated = if (override.isNullOrBlank()) {
+            _appIconOverrides.value - packageName
+        } else {
+            _appIconOverrides.value + (packageName to override)
+        }
+        _appIconOverrides.value = updated
+        viewModelScope.launch { preferences.setAppIconOverrides(updated) }
+        reload()
+    }
+
+    fun setPopupRowVisible(rowKey: String, visible: Boolean) {
+        val updated = if (visible) {
+            _popupHiddenRows.value - rowKey
+        } else {
+            _popupHiddenRows.value + rowKey
+        }
+        viewModelScope.launch { preferences.setPopupHiddenRows(updated) }
+    }
+
+    fun setMusicApp(packageName: String, isMusic: Boolean) {
+        val updated = if (isMusic) {
+            _musicApps.value + packageName
+        } else {
+            _musicApps.value - packageName
+        }
+        _musicApps.value = updated
+        mediaRepository.setPreferredMusicPackages(updated)
+        viewModelScope.launch { preferences.setMusicApps(updated) }
+    }
+
+    fun setFavoriteOrder(packages: List<String>) {
+        viewModelScope.launch { preferences.setFavouritePackageNames(packages) }
+    }
+
+    /** Orders favorites by how often they were launched from Search (stable). */
+    fun sortFavoritesByUsage() {
+        val counts = _searchCounts.value
+        val sorted = _favoritePackageNames.value.sortedByDescending { counts[it] ?: 0 }
+        if (sorted != _favoritePackageNames.value) {
+            viewModelScope.launch { preferences.setFavouritePackageNames(sorted) }
+        }
+    }
+
+    suspend fun exportBackupJson(): String = preferences.exportBackupJson()
+
+    fun importBackupJson(json: String, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = runCatching { preferences.importBackupJson(json) }.getOrDefault(false)
+            if (ok) {
+                // Icon overrides/settings may change rendering; reload app icons.
+                reload()
+            }
+            onResult(ok)
+        }
+    }
 
     fun setAppCategory(packageName: String, category: AppCategory?) {
         val updated = if (category == null) {

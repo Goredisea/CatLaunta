@@ -123,6 +123,13 @@ fun SearchOverlay(
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 480f),
         label = "searchContent",
     )
+    // Fully opaque once entered: search is its own screen, the favorites /
+    // home behind it must not show through.
+    val veilAlpha by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 180),
+        label = "searchVeil",
+    )
     val density = LocalDensity.current
     val emergePx = with(density) { 24.dp.toPx() }
 
@@ -170,7 +177,7 @@ fun SearchOverlay(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color(0xFF0B0E17).copy(alpha = 0.78f * contentAlpha)),
+                .background(Color(0xFF0B0E17).copy(alpha = veilAlpha)),
         )
         Column(
             modifier = Modifier

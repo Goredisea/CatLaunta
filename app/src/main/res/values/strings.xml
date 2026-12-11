@@ -102,7 +102,7 @@
     <string name="settings_notifications_media">Notifications &amp; Media</string>
     <string name="settings_notifications_media_subtitle">Player and inline previews</string>
     <string name="settings_advanced">Advanced</string>
-    <string name="settings_advanced_subtitle">Default launcher, version</string>
+    <string name="settings_advanced_subtitle">Backup, default launcher, version</string>
     <string name="settings_change_wallpaper">Change wallpaper</string>
 
     <string name="widget_menu_title">CatLaunta widget</string>
@@ -240,4 +240,37 @@
     <string name="search_reason_recent">Recently installed</string>
     <string name="search_web_for">Search the web for \"%1$s\"</string>
     <string name="search_contact_subtitle">Contact</string>
+
+    <string name="popup_screen_time">Screen time</string>
+    <string name="popup_screen_time_no_access">Tap to grant usage access</string>
+    <string name="popup_music_app">Set as music app</string>
+    <string name="popup_music_app_sub">Prefer this app\'s session in the media widget</string>
+    <string name="popup_edit_popup">Edit pop-up</string>
+    <string name="popup_edit_icon_name">Edit icon / name</string>
+    <string name="popup_row_favorite">Favorite</string>
+    <string name="popup_row_appinfo">App info</string>
+    <string name="icon_override_auto">Auto</string>
+    <string name="icon_override_arcticons">Arcticons</string>
+    <string name="icon_override_letter">Letter</string>
+    <string name="icon_override_original">Original</string>
+
+    <string name="editor_favorites_title">Your favorites</string>
+    <string name="editor_fav_info1">Starred apps live at the top of Home. Long-press a row to drag it into order.</string>
+    <string name="editor_fav_info2">Tick an app below to add it, untick to remove it.</string>
+    <string name="editor_selected">Selected</string>
+    <string name="editor_suggestions">Suggestions</string>
+    <string name="editor_sort_by_usage">Sort by usage</string>
+    <string name="editor_rarely_used">Rarely used</string>
+    <string name="editor_often_used">Often used</string>
+
+    <string name="settings_backup">Backup &amp; Restore</string>
+    <string name="settings_backup_subtitle">Save or restore all settings as a local JSON file</string>
+    <string name="settings_backup_export">Export backup</string>
+    <string name="settings_backup_export_sub">Save settings, favorites and folders to a JSON file</string>
+    <string name="settings_backup_import">Import backup</string>
+    <string name="settings_backup_import_sub">Restore from a CatLaunta JSON backup file</string>
+    <string name="settings_backup_done">Backup saved</string>
+    <string name="settings_backup_failed">Could not save the backup</string>
+    <string name="settings_restore_done">Backup restored</string>
+    <string name="settings_restore_failed">That file is not a valid CatLaunta backup</string>
 </resources>

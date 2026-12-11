@@ -25,6 +25,7 @@ data class SessionDescriptor(
     val index: Int,
     val stateRank: Int,
     val hasTitle: Boolean,
+    val packageName: String = "",
 )
 
 object MediaSessionPicker {
@@ -42,11 +43,21 @@ object MediaSessionPicker {
         else -> RANK_IDLE
     }
 
-    /** Prefers the playing session, then buffering/paused, then any titled one. */
-    fun pickBest(descriptors: List<SessionDescriptor>): Int? =
+    /**
+     * Prefers a user-marked music app, then the playing session, then
+     * buffering/paused, then any titled one.
+     */
+    fun pickBest(
+        descriptors: List<SessionDescriptor>,
+        preferredPackages: Set<String> = emptySet(),
+    ): Int? =
         descriptors
             .filter { it.hasTitle }
-            .sortedWith(compareByDescending<SessionDescriptor> { it.stateRank }.thenBy { it.index })
+            .sortedWith(
+                compareByDescending<SessionDescriptor> { it.packageName in preferredPackages }
+                    .thenByDescending { it.stateRank }
+                    .thenBy { it.index },
+            )
             .firstOrNull()
             ?.index
 }
@@ -122,6 +133,15 @@ class MediaRepository(context: Context) {
 
     private val _state = MutableStateFlow<MediaState?>(null)
     val state: StateFlow<MediaState?> = _state.asStateFlow()
+
+    @Volatile
+    private var preferredMusicPackages: Set<String> = emptySet()
+
+    fun setPreferredMusicPackages(packages: Set<String>) {
+        if (preferredMusicPackages == packages) return
+        preferredMusicPackages = packages
+        refresh()
+    }
 
     private var controller: MediaController? = null
     private var started = false
@@ -261,10 +281,11 @@ class MediaRepository(context: Context) {
                     index = index,
                     stateRank = MediaSessionPicker.rankOf(session.playbackState?.state ?: -1),
                     hasTitle = !session.titleText().isNullOrBlank(),
+                packageName = runCatching { session.packageName }.getOrNull().orEmpty(),
                 )
             }.getOrNull()
         }
-        val bestIndex = MediaSessionPicker.pickBest(descriptors)
+        val bestIndex = MediaSessionPicker.pickBest(descriptors, preferredMusicPackages)
         val best = bestIndex?.let { controllers.getOrNull(it) }
 
         if (best == null) {

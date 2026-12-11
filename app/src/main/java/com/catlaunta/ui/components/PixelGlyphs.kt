@@ -395,6 +395,57 @@ fun StarOutlineGlyph(
 }
 
 @Composable
+fun HourglassGlyphIcon(tint: Color, modifier: Modifier = Modifier.size(22.dp)) {
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.09f
+        val path = Path().apply {
+            moveTo(size.width * 0.22f, size.height * 0.10f)
+            lineTo(size.width * 0.78f, size.height * 0.10f)
+            lineTo(size.width * 0.56f, size.height * 0.50f)
+            lineTo(size.width * 0.78f, size.height * 0.90f)
+            lineTo(size.width * 0.22f, size.height * 0.90f)
+            lineTo(size.width * 0.44f, size.height * 0.50f)
+            close()
+        }
+        drawPath(path = path, color = tint, style = Stroke(width = stroke))
+    }
+}
+
+@Composable
+fun SwapGlyphIcon(tint: Color, modifier: Modifier = Modifier.size(20.dp)) {
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.10f
+        val upX = size.width * 0.36f
+        val downX = size.width * 0.64f
+        drawLine(tint, Offset(upX, size.height * 0.82f), Offset(upX, size.height * 0.24f), stroke, StrokeCap.Round)
+        drawLine(tint, Offset(upX, size.height * 0.24f), Offset(upX - size.width * 0.14f, size.height * 0.42f), stroke, StrokeCap.Round)
+        drawLine(tint, Offset(upX, size.height * 0.24f), Offset(upX + size.width * 0.14f, size.height * 0.42f), stroke, StrokeCap.Round)
+        drawLine(tint, Offset(downX, size.height * 0.18f), Offset(downX, size.height * 0.76f), stroke, StrokeCap.Round)
+        drawLine(tint, Offset(downX, size.height * 0.76f), Offset(downX - size.width * 0.14f, size.height * 0.58f), stroke, StrokeCap.Round)
+        drawLine(tint, Offset(downX, size.height * 0.76f), Offset(downX + size.width * 0.14f, size.height * 0.58f), stroke, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun DragDotsGlyphIcon(tint: Color, modifier: Modifier = Modifier.size(20.dp)) {
+    Canvas(modifier) {
+        val dotR = size.minDimension * 0.07f
+        for (row in 0..2) {
+            for (col in 0..1) {
+                drawCircle(
+                    tint,
+                    dotR,
+                    Offset(
+                        size.width * (0.36f + col * 0.28f),
+                        size.height * (0.24f + row * 0.26f),
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun MoreDotsGlyphIcon(tint: Color) {
     Canvas(Modifier.size(22.dp)) {
         val dotRadius = size.minDimension * 0.09f

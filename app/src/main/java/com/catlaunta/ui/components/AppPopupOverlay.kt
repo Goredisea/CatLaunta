@@ -37,6 +37,8 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -110,6 +112,12 @@ fun AppPopupOverlay(
     onRemoveAppFromFolder: (String) -> Unit,
     onDeleteFolder: () -> Unit,
     onOpenSettings: () -> Unit = {},
+    isMusicApp: Boolean = false,
+    onSetMusicApp: (Boolean) -> Unit = {},
+    hiddenRows: Set<String> = emptySet(),
+    onSetPopupRowVisible: (String, Boolean) -> Unit = { _, _ -> },
+    iconOverride: String? = null,
+    onSetIconOverride: (String?) -> Unit = {},
 ) {
     val palette = LocalLauncherPalette.current
     Box(
@@ -170,6 +178,12 @@ fun AppPopupOverlay(
                                 onSetAppCategory = onSetAppCategory,
                                 onDismiss = onDismiss,
                                 onOpenSettings = onOpenSettings,
+                                isMusicApp = isMusicApp,
+                                onSetMusicApp = onSetMusicApp,
+                                hiddenRows = hiddenRows,
+                                onSetPopupRowVisible = onSetPopupRowVisible,
+                                iconOverride = iconOverride,
+                                onSetIconOverride = onSetIconOverride,
                             )
                         }
                     }
@@ -217,10 +231,17 @@ private fun AppPopupContent(
     onSetAppCategory: (AppCategory?) -> Unit,
     onDismiss: () -> Unit,
     onOpenSettings: () -> Unit,
+    isMusicApp: Boolean,
+    onSetMusicApp: (Boolean) -> Unit,
+    hiddenRows: Set<String>,
+    onSetPopupRowVisible: (String, Boolean) -> Unit,
+    iconOverride: String?,
+    onSetIconOverride: (String?) -> Unit,
 ) {
     val palette = LocalLauncherPalette.current
     val fonts = LocalLauncherFonts.current
     val shadow = LocalLauncherShadow.current
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     var replyOpen by remember(app.packageName) { mutableStateOf(false) }
     var replyText by remember(app.packageName) { mutableStateOf("") }
@@ -229,6 +250,28 @@ private fun AppPopupContent(
     var foldersOpen by remember(app.packageName) { mutableStateOf(false) }
     var newFolderName by remember(app.packageName) { mutableStateOf("") }
     var categoryOpen by remember(app.packageName) { mutableStateOf(false) }
+    var editPopupOpen by remember(app.packageName) { mutableStateOf(false) }
+    var screenTimeMs by remember(app.packageName) { mutableStateOf<Long?>(null) }
+    androidx.compose.runtime.LaunchedEffect(app.packageName) {
+        screenTimeMs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.catlaunta.data.ScreenTimeProvider.todayForegroundMs(context, app.packageName)
+        }
+    }
+    val onOpenScreenTime: () -> Unit = {
+        runCatching {
+            val wellbeing = context.packageManager
+                .getLaunchIntentForPackage("com.google.android.apps.wellbeing")
+            if (com.catlaunta.data.ScreenTimeProvider.hasUsageAccess(context) && wellbeing != null) {
+                wellbeing.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(wellbeing)
+            } else {
+                context.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }
+    }
 
     Row(
         modifier = Modifier
@@ -402,8 +445,199 @@ private fun AppPopupContent(
     Spacer(Modifier.height(14.dp))
     PopupSectionTitle(stringResource(R.string.popup_actions))
 
+    if ("favorite" !in hiddenRows) {
+        PopupActionRow(
+            label = stringResource(
+                if (isFavorite) R.string.action_remove_favorite else R.string.action_add_favorite,
+            ),
+            icon = Icons.Filled.Star,
+            tint = if (isFavorite) palette.accent else palette.secondary,
+            onClick = {
+                onToggleFavorite()
+                onDismiss()
+            },
+        )
+    }
+
+    if ("appinfo" !in hiddenRows) {
+        PopupActionRow(
+            label = stringResource(R.string.action_app_info),
+            icon = Icons.Filled.Info,
+            onClick = onAppInfo,
+        )
+    }
+
+    if ("screentime" !in hiddenRows) {
+        PopupActionRow(
+            label = stringResource(R.string.popup_screen_time),
+            subtitle = screenTimeMs?.let { formatScreenTime(it) }
+                ?: stringResource(R.string.popup_screen_time_no_access),
+            onClick = onOpenScreenTime,
+        ) { tint -> HourglassGlyphIcon(tint, Modifier.size(20.dp)) }
+    }
+
+    if ("folder" !in hiddenRows) {
+        PopupActionRow(
+            label = stringResource(R.string.popup_add_to_folder),
+            onClick = { foldersOpen = !foldersOpen },
+        ) { tint -> FolderGlyphIcon(tint, Modifier.size(22.dp)) }
+        AnimatedVisibility(visible = foldersOpen) {
+            Column(modifier = Modifier.padding(start = 8.dp, top = 2.dp, bottom = 6.dp)) {
+                folders.forEach { folder ->
+                    val contains = app.packageName in folder.packageNames
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onToggleFolderMembership(folder.id) }
+                            .padding(horizontal = 6.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FolderGlyphIcon(palette.secondary, Modifier.size(22.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = folder.name,
+                            color = palette.text,
+                            fontFamily = fonts.body,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(shadow = shadow),
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (contains) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = palette.accent,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        PixelTextField(
+                            value = newFolderName,
+                            onValueChange = { newFolderName = it },
+                            hint = stringResource(R.string.popup_new_folder_hint),
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(
+                        enabled = newFolderName.isNotBlank(),
+                        onClick = {
+                            onCreateFolderWithApp(newFolderName.trim())
+                            newFolderName = ""
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(R.string.popup_create),
+                            color = palette.accent,
+                            fontFamily = fonts.body,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if ("category" !in hiddenRows) {
+        PopupActionRow(
+            label = stringResource(R.string.popup_category),
+            onClick = { categoryOpen = !categoryOpen },
+        ) { tint -> CategoryGlyphIcon(effectiveCategory, tint, Modifier.size(22.dp)) }
+        AnimatedVisibility(visible = categoryOpen) {
+            Column(modifier = Modifier.padding(start = 8.dp, top = 2.dp, bottom = 6.dp)) {
+                CategoryChoiceRow(
+                    label = stringResource(R.string.category_auto),
+                    selected = categoryOverride == null,
+                    onClick = { onSetAppCategory(null) },
+                )
+                AppCategory.entries.forEach { category ->
+                    CategoryChoiceRow(
+                        label = categoryLabel(category),
+                        selected = categoryOverride == category,
+                        onClick = { onSetAppCategory(category) },
+                    )
+                }
+            }
+        }
+    }
+
+    if ("uninstall" !in hiddenRows) {
+        PopupActionRow(
+            label = stringResource(R.string.action_uninstall),
+            icon = Icons.Filled.Delete,
+            danger = true,
+            onClick = onUninstall,
+        )
+    }
+
+    if ("musicapp" !in hiddenRows) {
+        PopupSwitchRow(
+            title = stringResource(R.string.popup_music_app),
+            subtitle = stringResource(R.string.popup_music_app_sub),
+            checked = isMusicApp,
+            onCheckedChange = onSetMusicApp,
+        ) { tint -> CategoryGlyphIcon(AppCategory.AUDIO, tint, Modifier.size(20.dp)) }
+    }
+
+    PopupDivider()
+
     PopupActionRow(
-        label = stringResource(R.string.action_rename),
+        label = stringResource(R.string.popup_edit_popup),
+        icon = Icons.Filled.Edit,
+        onClick = { editPopupOpen = !editPopupOpen },
+    )
+    AnimatedVisibility(visible = editPopupOpen) {
+        Column(modifier = Modifier.padding(start = 8.dp, top = 2.dp, bottom = 6.dp)) {
+            val toggleable = listOf(
+                "favorite" to stringResource(R.string.popup_row_favorite),
+                "appinfo" to stringResource(R.string.popup_row_appinfo),
+                "screentime" to stringResource(R.string.popup_screen_time),
+                "folder" to stringResource(R.string.popup_add_to_folder),
+                "category" to stringResource(R.string.popup_category),
+                "uninstall" to stringResource(R.string.action_uninstall),
+                "musicapp" to stringResource(R.string.popup_music_app),
+                "hide" to stringResource(R.string.action_hide),
+            )
+            toggleable.forEach { (key, label) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = label,
+                        color = palette.text,
+                        fontFamily = fonts.body,
+                        fontSize = 14.sp,
+                        style = TextStyle(shadow = shadow),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = key !in hiddenRows,
+                        onCheckedChange = { visible -> onSetPopupRowVisible(key, visible) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = palette.sheet,
+                            checkedTrackColor = palette.pinkAccent,
+                            uncheckedThumbColor = palette.tertiary,
+                            uncheckedTrackColor = palette.glass,
+                            uncheckedBorderColor = palette.sheetBorder,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    PopupActionRow(
+        label = stringResource(R.string.popup_edit_icon_name),
         icon = Icons.Filled.Edit,
         onClick = { renameOpen = !renameOpen },
     )
@@ -446,127 +680,36 @@ private fun AppPopupContent(
                     )
                 }
             }
-        }
-    }
-
-    PopupActionRow(
-        label = stringResource(
-            if (isFavorite) R.string.action_remove_favorite else R.string.action_add_favorite,
-        ),
-        icon = Icons.Filled.Star,
-        tint = if (isFavorite) palette.accent else palette.secondary,
-        onClick = {
-            onToggleFavorite()
-            onDismiss()
-        },
-    )
-
-    PopupActionRow(
-        label = stringResource(R.string.popup_add_to_folder),
-        onClick = { foldersOpen = !foldersOpen },
-    ) { tint -> FolderGlyphIcon(tint, Modifier.size(22.dp)) }
-    AnimatedVisibility(visible = foldersOpen) {
-        Column(modifier = Modifier.padding(start = 8.dp, top = 2.dp, bottom = 6.dp)) {
-            folders.forEach { folder ->
-                val contains = app.packageName in folder.packageNames
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onToggleFolderMembership(folder.id) }
-                        .padding(horizontal = 6.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FolderGlyphIcon(palette.secondary, Modifier.size(22.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        text = folder.name,
-                        color = palette.text,
-                        fontFamily = fonts.body,
-                        fontSize = 15.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(shadow = shadow),
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (contains) {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = null,
-                            tint = palette.accent,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    PixelTextField(
-                        value = newFolderName,
-                        onValueChange = { newFolderName = it },
-                        hint = stringResource(R.string.popup_new_folder_hint),
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                TextButton(
-                    enabled = newFolderName.isNotBlank(),
-                    onClick = {
-                        onCreateFolderWithApp(newFolderName.trim())
-                        newFolderName = ""
-                    },
-                ) {
-                    Text(
-                        text = stringResource(R.string.popup_create),
-                        color = palette.accent,
-                        fontFamily = fonts.body,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-        }
-    }
-
-    PopupActionRow(
-        label = stringResource(R.string.popup_category),
-        onClick = { categoryOpen = !categoryOpen },
-    ) { tint -> CategoryGlyphIcon(effectiveCategory, tint, Modifier.size(22.dp)) }
-    AnimatedVisibility(visible = categoryOpen) {
-        Column(modifier = Modifier.padding(start = 8.dp, top = 2.dp, bottom = 6.dp)) {
             CategoryChoiceRow(
-                label = stringResource(R.string.category_auto),
-                selected = categoryOverride == null,
-                onClick = { onSetAppCategory(null) },
+                label = stringResource(R.string.icon_override_auto),
+                selected = iconOverride == null,
+                onClick = { onSetIconOverride(null) },
             )
-            AppCategory.entries.forEach { category ->
-                CategoryChoiceRow(
-                    label = categoryLabel(category),
-                    selected = categoryOverride == category,
-                    onClick = { onSetAppCategory(category) },
-                )
-            }
+            CategoryChoiceRow(
+                label = stringResource(R.string.icon_override_arcticons),
+                selected = iconOverride == "arcticons",
+                onClick = { onSetIconOverride("arcticons") },
+            )
+            CategoryChoiceRow(
+                label = stringResource(R.string.icon_override_letter),
+                selected = iconOverride == "letter",
+                onClick = { onSetIconOverride("letter") },
+            )
+            CategoryChoiceRow(
+                label = stringResource(R.string.icon_override_original),
+                selected = iconOverride == "original",
+                onClick = { onSetIconOverride("original") },
+            )
         }
     }
 
-    PopupActionRow(
-        label = stringResource(R.string.action_app_info),
-        icon = Icons.Filled.Info,
-        onClick = onAppInfo,
-    )
-    PopupActionRow(
-        label = stringResource(R.string.action_hide),
-        icon = Icons.Filled.Clear,
-        onClick = onHide,
-    )
-    PopupActionRow(
-        label = stringResource(R.string.action_uninstall),
-        icon = Icons.Filled.Delete,
-        danger = true,
-        onClick = onUninstall,
-    )
+    if ("hide" !in hiddenRows) {
+        PopupActionRow(
+            label = stringResource(R.string.action_hide),
+            icon = Icons.Filled.Clear,
+            onClick = onHide,
+        )
+    }
     PopupDivider()
     PopupActionRow(
         label = stringResource(R.string.settings_title),
@@ -745,6 +888,7 @@ private fun PopupSectionTitle(text: String) {
 @Composable
 private fun PopupActionRow(
     label: String,
+    subtitle: String? = null,
     onClick: () -> Unit,
     danger: Boolean = false,
     icon: ImageVector? = null,
@@ -773,16 +917,30 @@ private fun PopupActionRow(
             )
         }
         Spacer(Modifier.width(14.dp))
-        Text(
-            text = label,
-            color = color,
-            fontFamily = fonts.body,
-            fontSize = 15.5.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = TextStyle(shadow = LocalLauncherShadow.current),
-            modifier = Modifier.weight(1f),
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                color = color,
+                fontFamily = fonts.body,
+                fontSize = 15.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(shadow = LocalLauncherShadow.current),
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    color = palette.tertiary,
+                    fontFamily = fonts.body,
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(shadow = LocalLauncherShadow.current),
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
     }
 }
 
@@ -879,4 +1037,66 @@ private fun PopupDivider() {
         color = Color.White.copy(alpha = 0.08f),
         modifier = Modifier.padding(vertical = 10.dp),
     )
+}
+
+
+@Composable
+private fun PopupSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    leading: @Composable (Color) -> Unit,
+) {
+    val palette = LocalLauncherPalette.current
+    val fonts = LocalLauncherFonts.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        leading(palette.secondary)
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = palette.text,
+                fontFamily = fonts.body,
+                fontSize = 15.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(shadow = LocalLauncherShadow.current),
+            )
+            Text(
+                text = subtitle,
+                color = palette.tertiary,
+                fontFamily = fonts.body,
+                fontSize = 12.5.sp,
+                lineHeight = 16.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(shadow = LocalLauncherShadow.current),
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = palette.sheet,
+                checkedTrackColor = palette.pinkAccent,
+                uncheckedThumbColor = palette.tertiary,
+                uncheckedTrackColor = palette.glass,
+                uncheckedBorderColor = palette.sheetBorder,
+            ),
+        )
+    }
+}
+
+private fun formatScreenTime(ms: Long): String {
+    val totalMinutes = ms / 60000L
+    val hours = totalMinutes / 60
+    val minutes = totalMinutes % 60
+    return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
 }

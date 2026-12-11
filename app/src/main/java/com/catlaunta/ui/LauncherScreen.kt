@@ -58,6 +58,9 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     val folders by viewModel.appFolders.collectAsState()
     val aliases by viewModel.appAliases.collectAsState()
     val categoryOverrides by viewModel.appCategoryOverrides.collectAsState()
+    val musicApps by viewModel.musicApps.collectAsState()
+    val popupHiddenRows by viewModel.popupHiddenRows.collectAsState()
+    val appIconOverrides by viewModel.appIconOverrides.collectAsState()
     val searchRecent by viewModel.searchRecent.collectAsState()
     val searchCounts by viewModel.searchCounts.collectAsState()
 
@@ -194,6 +197,8 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
             FavoritesEditorScreen(
                 apps = visibleApps,
                 favoriteApps = favoriteApps,
+                searchCounts = searchCounts,
+                onSortByUsage = viewModel::sortFavoritesByUsage,
                 onClose = { favoritesEditorOpen = false },
                 onToggleFavorite = { app -> viewModel.toggleFavorite(app.packageName) },
                 onMove = { app, direction -> viewModel.moveFavorite(app.packageName, direction) },
@@ -329,6 +334,16 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
                 onOpenSettings = {
                     popupTarget = null
                     openSettings()
+                },
+                isMusicApp = rawApp?.packageName in musicApps,
+                onSetMusicApp = { enabled ->
+                    rawApp?.let { viewModel.setMusicApp(it.packageName, enabled) }
+                },
+                hiddenRows = popupHiddenRows,
+                onSetPopupRowVisible = viewModel::setPopupRowVisible,
+                iconOverride = rawApp?.let { appIconOverrides[it.packageName] },
+                onSetIconOverride = { override ->
+                    rawApp?.let { viewModel.setAppIconOverride(it.packageName, override) }
                 },
             )
         }

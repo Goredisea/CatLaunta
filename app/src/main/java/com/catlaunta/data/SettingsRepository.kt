@@ -82,6 +82,30 @@ class SettingsRepository(context: Context) {
             }.toMap()
         }
 
+    /** Per-app icon override mode name (system/arcticons/letter/original). */
+    val appIconOverridesFlow: Flow<Map<String, String>> = store.data
+        .catch { error ->
+            if (error is CancellationException) throw error
+            emit(emptyPreferences())
+        }
+        .map { FolderCodec.decodeAliases(it[APP_ICON_OVERRIDES_KEY]) }
+
+    /** Pop-up action row keys the user hid via Edit pop-up. */
+    val popupHiddenRowsFlow: Flow<Set<String>> = store.data
+        .catch { error ->
+            if (error is CancellationException) throw error
+            emit(emptyPreferences())
+        }
+        .map { it[POPUP_HIDDEN_ROWS_KEY] ?: emptySet() }
+
+    /** Packages marked Set as music app (preferred media sessions). */
+    val musicAppsFlow: Flow<Set<String>> = store.data
+        .catch { error ->
+            if (error is CancellationException) throw error
+            emit(emptyPreferences())
+        }
+        .map { it[MUSIC_APPS_KEY] ?: emptySet() }
+
     /** Custom display names per package, keyed by package name. */
     val appAliasesFlow: Flow<Map<String, String>> = store.data
         .catch { error ->
@@ -124,6 +148,59 @@ class SettingsRepository(context: Context) {
         }
 
     suspend fun currentSettings(): LauncherSettings = settingsFlow.first()
+
+    /** Local JSON snapshot of every persisted launcher setting and list. */
+    suspend fun exportBackup(): LauncherBackup {
+        val prefs = store.data.first()
+        return prefs.toBackup()
+    }
+
+    suspend fun exportBackupJson(): String = BackupCodec.encode(exportBackup())
+
+    /** Applies a decoded backup, replacing current persisted state. Returns false if invalid. */
+    suspend fun importBackupJson(json: String): Boolean {
+        val backup = BackupCodec.decode(json) ?: return false
+        applyBackup(backup)
+        return true
+    }
+
+    suspend fun applyBackup(backup: LauncherBackup) {
+        updateSettings { backup.settings }
+        setFavouritePackageNames(backup.favorites)
+        setHiddenPackageNames(backup.hidden)
+        setAppFolders(backup.folders)
+        setAppAliases(backup.aliases)
+        setAppCategoryOverrides(backup.categoryOverrides)
+        setAppIconOverrides(backup.iconOverrides)
+        setPopupHiddenRows(backup.popupHiddenRows)
+        setMusicApps(backup.musicApps)
+        setSearchRecent(backup.searchRecent)
+        setSearchCounts(backup.searchCounts)
+    }
+
+    private fun Preferences.toBackup(): LauncherBackup = LauncherBackup(
+        settings = toLauncherSettings(),
+        favorites = this[FAVOURITES_KEY]?.split(",")?.filter { it.isNotBlank() }?.distinct().orEmpty(),
+        hidden = this[HIDDEN_APPS_KEY] ?: emptySet(),
+        folders = FolderCodec.decodeFolders(this[APP_FOLDERS_KEY]),
+        aliases = FolderCodec.decodeAliases(this[APP_ALIASES_KEY]),
+        categoryOverrides = FolderCodec.decodeAliases(this[APP_CATEGORIES_KEY]).mapNotNull { (pkg, name) ->
+            AppCategory.entries.firstOrNull { it.name == name }?.let { pkg to it }
+        }.toMap(),
+        iconOverrides = FolderCodec.decodeAliases(this[APP_ICON_OVERRIDES_KEY]),
+        popupHiddenRows = this[POPUP_HIDDEN_ROWS_KEY] ?: emptySet(),
+        musicApps = this[MUSIC_APPS_KEY] ?: emptySet(),
+        searchRecent = this[SEARCH_RECENT_KEY]?.split(",")?.filter { it.isNotBlank() }
+            ?.distinct().orEmpty(),
+        searchCounts = this[SEARCH_COUNTS_KEY]?.split(";")?.mapNotNull { entry ->
+            val parts = entry.split(":")
+            val pkg = parts.getOrNull(0)?.trim()?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            val count = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 }
+                ?: return@mapNotNull null
+            pkg to count
+        }?.toMap().orEmpty(),
+    )
 
     suspend fun isMikuThemeMigrated(): Boolean =
         store.data.first()[MIKU_MIGRATED_KEY] ?: false
@@ -182,6 +259,34 @@ class SettingsRepository(context: Context) {
                 preferences.remove(SEARCH_COUNTS_KEY)
             } else {
                 preferences[SEARCH_COUNTS_KEY] = encoded
+            }
+        }
+    }
+
+    suspend fun setAppIconOverrides(overrides: Map<String, String>) {
+        store.edit { preferences ->
+            preferences[APP_ICON_OVERRIDES_KEY] = FolderCodec.encodeAliases(overrides)
+        }
+    }
+
+    suspend fun setPopupHiddenRows(rows: Set<String>) {
+        val cleaned = rows.filter { it.isNotBlank() }.toSet()
+        store.edit { preferences ->
+            if (cleaned.isEmpty()) {
+                preferences.remove(POPUP_HIDDEN_ROWS_KEY)
+            } else {
+                preferences[POPUP_HIDDEN_ROWS_KEY] = cleaned
+            }
+        }
+    }
+
+    suspend fun setMusicApps(packages: Set<String>) {
+        val cleaned = packages.filter { it.isNotBlank() }.toSet()
+        store.edit { preferences ->
+            if (cleaned.isEmpty()) {
+                preferences.remove(MUSIC_APPS_KEY)
+            } else {
+                preferences[MUSIC_APPS_KEY] = cleaned
             }
         }
     }
@@ -362,6 +467,9 @@ class SettingsRepository(context: Context) {
         val CALCULATOR_ENABLED_KEY = booleanPreferencesKey("calculatorEnabled")
         val SEARCH_RECENT_KEY = stringPreferencesKey("search_recent")
         val SEARCH_COUNTS_KEY = stringPreferencesKey("search_counts")
+        val APP_ICON_OVERRIDES_KEY = stringPreferencesKey("app_icon_overrides")
+        val POPUP_HIDDEN_ROWS_KEY = stringSetPreferencesKey("popup_hidden_rows")
+        val MUSIC_APPS_KEY = stringSetPreferencesKey("music_app_packages")
         val MIKU_MIGRATED_KEY = booleanPreferencesKey("miku_theme_v4_migrated")
         val ARCTICONS_AUTO_KEY = booleanPreferencesKey("arcticons_auto_applied")
     }
