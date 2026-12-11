@@ -108,7 +108,7 @@ private fun WaveRail(
     val palette = LocalLauncherPalette.current
     val fonts = LocalLauncherFonts.current
     val entries = remember(letters) {
-        listOf(RAIL_HOME) + letters.distinct().sortedWith(compareBy({ it == "#" }, { it }))
+        listOf(RAIL_HOME, "#") + letters.filter { it != "#" }.distinct().sorted()
     }
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentOnScrubbingChanged by rememberUpdatedState(onScrubbingChanged)
@@ -221,12 +221,23 @@ private fun WaveRail(
                         scaleY = scale
                         translationX = -(basePullPx + extraPullPx) * wave
                     }
-                    .background(palette.pinkAccent, CircleShape),
+                    .background(
+                        if (entries[activeIndex] == RAIL_HOME) {
+                            androidx.compose.ui.graphics.Color(0xFFA89CE6)
+                        } else {
+                            palette.pinkAccent
+                        },
+                        CircleShape,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = entries[activeIndex],
-                    color = androidx.compose.ui.graphics.Color.White,
+                    color = if (entries[activeIndex] == RAIL_HOME) {
+                        androidx.compose.ui.graphics.Color(0xFF23233A)
+                    } else {
+                        androidx.compose.ui.graphics.Color.White
+                    },
                     fontFamily = fonts.body,
                     fontSize = if (entries[activeIndex] == RAIL_HOME) 16.sp else 15.sp,
                     fontWeight = FontWeight.Bold,

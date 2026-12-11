@@ -10,6 +10,8 @@ data class AppInfo(
     val icon: ImageBitmap,
     /** Raw `ApplicationInfo.category` code, -1 when unspecified. */
     val category: Int = -1,
+    /** Package install time (epoch ms), 0 when unknown. */
+    val firstInstallTime: Long = 0L,
 ) {
     val key: String get() = "$packageName/$activityName"
 

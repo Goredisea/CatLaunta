@@ -50,6 +50,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -712,6 +713,39 @@ private fun AaBadge(text: String = "Aa") {
 }
 
 @Composable
+private fun PositionSliderBlock(
+    title: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+) {
+    val palette = LocalLauncherPalette.current
+    val step = if (valueRange.endInclusive - valueRange.start > 60f) 4f else 1f
+    AppearanceCardBox {
+        Column {
+            SliderBlock(
+                title = title,
+                value = value,
+                valueRange = valueRange,
+                valueLabel = "${value.roundToInt()} dp",
+                onChange = onChange,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = { onChange((value - step).coerceIn(valueRange)) }) {
+                    Text(text = "−", color = palette.accent, fontSize = 18.sp)
+                }
+                TextButton(onClick = { onChange((value + step).coerceIn(valueRange)) }) {
+                    Text(text = "+", color = palette.accent, fontSize = 18.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun IconsPanel(
     draft: LauncherSettings,
     iconPacks: List<Pair<String, String>>,
@@ -918,6 +952,32 @@ private fun ClockPanel(
         title = stringResource(R.string.settings_24h),
         checked = effective24,
         onToggle = { updateDraft { it.copy(clock24h = !effective24) } },
+    )
+
+    PanelSectionLabel(stringResource(R.string.editor_position))
+    PositionSliderBlock(
+        title = stringResource(R.string.editor_clock_top),
+        value = draft.clockTopOffsetDp,
+        valueRange = -40f..240f,
+        onChange = { updateDraft { settings -> settings.copy(clockTopOffsetDp = it) } },
+    )
+    PositionSliderBlock(
+        title = stringResource(R.string.editor_clock_h),
+        value = draft.clockHorizontalOffsetDp,
+        valueRange = -28f..80f,
+        onChange = { updateDraft { settings -> settings.copy(clockHorizontalOffsetDp = it) } },
+    )
+    PositionSliderBlock(
+        title = stringResource(R.string.editor_fav_top_spacing),
+        value = draft.favoritesTopSpacingDp,
+        valueRange = 0f..80f,
+        onChange = { updateDraft { settings -> settings.copy(favoritesTopSpacingDp = it) } },
+    )
+    PositionSliderBlock(
+        title = stringResource(R.string.editor_fav_item_spacing),
+        value = draft.favoriteItemSpacingDp,
+        valueRange = 0f..20f,
+        onChange = { updateDraft { settings -> settings.copy(favoriteItemSpacingDp = it) } },
     )
 }
 
@@ -1158,6 +1218,36 @@ private fun MorePanel(
         checked = draft.drawerDim,
         leading = { tint -> MountainGlyphIcon(tint) },
         onToggle = { updateDraft { it.copy(drawerDim = !it.drawerDim) } },
+    )
+    PanelSectionLabel(stringResource(R.string.editor_widget_position))
+    RadioRow(
+        title = stringResource(R.string.widget_pos_above),
+        selected = draft.mediaWidgetPosition == com.catlaunta.model.WidgetPosition.ABOVE_CLOCK,
+        leading = { tint -> ClockGlyphIcon(tint) },
+        onClick = {
+            updateDraft { it.copy(mediaWidgetPosition = com.catlaunta.model.WidgetPosition.ABOVE_CLOCK) }
+        },
+    )
+    RadioRow(
+        title = stringResource(R.string.widget_pos_below_clock),
+        selected = draft.mediaWidgetPosition == com.catlaunta.model.WidgetPosition.BELOW_CLOCK,
+        leading = { tint -> ClockGlyphIcon(tint) },
+        onClick = {
+            updateDraft { it.copy(mediaWidgetPosition = com.catlaunta.model.WidgetPosition.BELOW_CLOCK) }
+        },
+    )
+    RadioRow(
+        title = stringResource(R.string.widget_pos_below_favorites),
+        selected = draft.mediaWidgetPosition == com.catlaunta.model.WidgetPosition.BELOW_FAVORITES,
+        leading = { tint -> ClockGlyphIcon(tint) },
+        onClick = {
+            updateDraft { it.copy(mediaWidgetPosition = com.catlaunta.model.WidgetPosition.BELOW_FAVORITES) }
+        },
+    )
+    PanelSwitch(
+        title = stringResource(R.string.editor_show_search_fab),
+        checked = draft.showSearchFab,
+        onToggle = { updateDraft { it.copy(showSearchFab = !it.showSearchFab) } },
     )
     PanelSwitch(
         title = stringResource(R.string.editor_text_shadow),

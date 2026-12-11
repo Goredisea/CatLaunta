@@ -21,11 +21,18 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +46,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -60,6 +68,7 @@ import com.catlaunta.model.GestureAction
 import com.catlaunta.model.LauncherSettings
 import com.catlaunta.model.MediaState
 import com.catlaunta.model.SideRailMode
+import com.catlaunta.model.WidgetPosition
 import com.catlaunta.ui.components.AppRow
 import com.catlaunta.ui.components.FolderRow
 import com.catlaunta.ui.components.MediaPlayerBlock
@@ -373,6 +382,26 @@ fun HomeScreen(
             }
         }
 
+        if (!drawerOpen && settings.showSearchFab) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 18.dp, bottom = navBottom + 18.dp)
+                    .size(54.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFD870A6))
+                    .clickable { onOpenSearch() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = stringResource(R.string.search_apps),
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+
         val selectedCategory = selectedSectionKey
             ?.removePrefix("cat:")
             ?.let { runCatching { AppCategory.valueOf(it) }.getOrNull() }
@@ -473,6 +502,22 @@ private fun HomePage(
     ) {
         item(key = "clock") {
             val mediaVisible = mediaState != null && settings.showMediaWidget
+            val mediaBlock: @Composable () -> Unit = {
+                if (mediaVisible) {
+                    MediaPlayerBlock(
+                        state = mediaState!!,
+                        onPlayPause = onMediaPlayPause,
+                        onSkipPrevious = onMediaSkipPrevious,
+                        onSkipNext = onMediaSkipNext,
+                        onCycleMode = onMediaCycleMode,
+                        onOpenPlayer = onMediaOpenPlayer,
+                        modifier = Modifier.padding(
+                            start = 58.dp,
+                            bottom = settings.favoritesTopSpacingDp.dp,
+                        ),
+                    )
+                }
+            }
             Box(
                 modifier = Modifier.pointerInput(Unit) {
                     var totalY = 0f
@@ -492,26 +537,22 @@ private fun HomePage(
                     )
                 },
             ) {
-                Column {
+                Column(modifier = Modifier.padding(top = settings.clockTopOffsetDp.dp)) {
+                    if (mediaVisible && settings.mediaWidgetPosition == WidgetPosition.ABOVE_CLOCK) {
+                        mediaBlock()
+                    }
                     ClockHeader(
                         settings = settings,
                         onSearch = onOpenSearch,
                         onLongPress = onLongPressClock,
                         onDoubleTap = onDoubleTapClock,
                         modifier = Modifier.padding(
-                            bottom = if (mediaVisible) 24.dp else 36.dp,
+                            start = settings.clockHorizontalOffsetDp.dp,
+                            bottom = settings.favoritesTopSpacingDp.dp,
                         ),
                     )
-                    if (mediaVisible) {
-                        MediaPlayerBlock(
-                            state = mediaState,
-                            onPlayPause = onMediaPlayPause,
-                            onSkipPrevious = onMediaSkipPrevious,
-                            onSkipNext = onMediaSkipNext,
-                            onCycleMode = onMediaCycleMode,
-                            onOpenPlayer = onMediaOpenPlayer,
-                            modifier = Modifier.padding(start = 58.dp, bottom = 28.dp),
-                        )
+                    if (mediaVisible && settings.mediaWidgetPosition == WidgetPosition.BELOW_CLOCK) {
+                        mediaBlock()
                     }
                 }
             }
@@ -540,7 +581,7 @@ private fun HomePage(
                     hideLabel = settings.hideFavoriteNames,
                     swipeEnabled = true,
                     onSwipeOpen = { onSwipeApp(row.app) },
-                    modifier = Modifier.padding(vertical = 6.dp),
+                    modifier = Modifier.padding(vertical = settings.favoriteItemSpacingDp.dp),
                 )
 
                 is HomeRow.Folder -> {
@@ -557,7 +598,7 @@ private fun HomePage(
                             hideLabel = settings.hideFavoriteNames,
                             swipeEnabled = true,
                             onSwipeOpen = { onOpenFolder(folder) },
-                            modifier = Modifier.padding(vertical = 1.dp),
+                            modifier = Modifier.padding(vertical = settings.favoriteItemSpacingDp.dp),
                         )
                     }
                 }
@@ -576,6 +617,25 @@ private fun HomePage(
 
                 HomeRow.FavoritesHint -> FavoritesHint(
                     text = stringResource(R.string.favorites_empty),
+                )
+            }
+        }
+
+        if (mediaState != null && settings.showMediaWidget &&
+            settings.mediaWidgetPosition == WidgetPosition.BELOW_FAVORITES
+        ) {
+            item(key = "media-bottom") {
+                MediaPlayerBlock(
+                    state = mediaState,
+                    onPlayPause = onMediaPlayPause,
+                    onSkipPrevious = onMediaSkipPrevious,
+                    onSkipNext = onMediaSkipNext,
+                    onCycleMode = onMediaCycleMode,
+                    onOpenPlayer = onMediaOpenPlayer,
+                    modifier = Modifier.padding(
+                        start = 58.dp,
+                        top = settings.favoritesTopSpacingDp.dp,
+                    ),
                 )
             }
         }

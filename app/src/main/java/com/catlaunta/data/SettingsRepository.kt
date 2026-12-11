@@ -19,6 +19,8 @@ import com.catlaunta.model.GestureAction
 import com.catlaunta.model.IconStyleMode
 import com.catlaunta.model.LauncherColorPreset
 import com.catlaunta.model.LauncherSettings
+import com.catlaunta.model.WebSearchEngine
+import com.catlaunta.model.WidgetPosition
 import com.catlaunta.model.SideRailMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -88,6 +90,39 @@ class SettingsRepository(context: Context) {
         }
         .map { FolderCodec.decodeAliases(it[APP_ALIASES_KEY]) }
 
+    /** Recently launched-from-search packages, most recent first. */
+    val searchRecentFlow: Flow<List<String>> = store.data
+        .catch { error ->
+            if (error is CancellationException) throw error
+            emit(emptyPreferences())
+        }
+        .map { preferences ->
+            preferences[SEARCH_RECENT_KEY]
+                ?.split(",")
+                ?.filter { it.isNotBlank() }
+                ?.distinct()
+                .orEmpty()
+        }
+
+    /** Launch-from-search counts per package. */
+    val searchCountsFlow: Flow<Map<String, Int>> = store.data
+        .catch { error ->
+            if (error is CancellationException) throw error
+            emit(emptyPreferences())
+        }
+        .map { preferences ->
+            preferences[SEARCH_COUNTS_KEY]
+                ?.split(";")
+                ?.mapNotNull { entry ->
+                    val parts = entry.split(":")
+                    val pkg = parts.getOrNull(0)?.trim()?.takeIf { it.isNotBlank() }
+                        ?: return@mapNotNull null
+                    val count = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 }
+                        ?: return@mapNotNull null
+                    pkg to count
+                }?.toMap().orEmpty()
+        }
+
     suspend fun currentSettings(): LauncherSettings = settingsFlow.first()
 
     suspend fun isMikuThemeMigrated(): Boolean =
@@ -124,6 +159,30 @@ class SettingsRepository(context: Context) {
     suspend fun setAppFolders(folders: List<AppFolder>) {
         store.edit { preferences ->
             preferences[APP_FOLDERS_KEY] = FolderCodec.encodeFolders(folders)
+        }
+    }
+
+    suspend fun setSearchRecent(packageNames: List<String>) {
+        store.edit { preferences ->
+            val cleaned = packageNames.filter { it.isNotBlank() }.distinct().take(24)
+            if (cleaned.isEmpty()) {
+                preferences.remove(SEARCH_RECENT_KEY)
+            } else {
+                preferences[SEARCH_RECENT_KEY] = cleaned.joinToString(",")
+            }
+        }
+    }
+
+    suspend fun setSearchCounts(counts: Map<String, Int>) {
+        store.edit { preferences ->
+            val encoded = counts.entries
+                .filter { (pkg, count) -> pkg.isNotBlank() && count > 0 }
+                .joinToString(";") { (pkg, count) -> "$pkg:$count" }
+            if (encoded.isEmpty()) {
+                preferences.remove(SEARCH_COUNTS_KEY)
+            } else {
+                preferences[SEARCH_COUNTS_KEY] = encoded
+            }
         }
     }
 
@@ -179,6 +238,21 @@ class SettingsRepository(context: Context) {
             hideAlphabet = this[HIDE_ALPHABET_KEY] ?: defaults.hideAlphabet,
             hideFavoriteNames = this[HIDE_FAVORITE_NAMES_KEY] ?: defaults.hideFavoriteNames,
             drawerDim = this[DRAWER_DIM_KEY] ?: defaults.drawerDim,
+            clockTopOffsetDp = (this[CLOCK_TOP_OFFSET_KEY] ?: defaults.clockTopOffsetDp).coerceIn(-40f, 240f),
+            clockHorizontalOffsetDp = (this[CLOCK_H_OFFSET_KEY] ?: defaults.clockHorizontalOffsetDp).coerceIn(-28f, 80f),
+            favoritesTopSpacingDp = (this[FAVORITES_TOP_SPACING_KEY] ?: defaults.favoritesTopSpacingDp).coerceIn(0f, 80f),
+            favoriteItemSpacingDp = (this[FAVORITE_ITEM_SPACING_KEY] ?: defaults.favoriteItemSpacingDp).coerceIn(0f, 20f),
+            mediaWidgetPosition = this[MEDIA_WIDGET_POSITION_KEY]
+                ?.let { name -> WidgetPosition.entries.firstOrNull { it.name == name } }
+                ?: defaults.mediaWidgetPosition,
+            showSearchFab = this[SHOW_SEARCH_FAB_KEY] ?: defaults.showSearchFab,
+            webSuggestionsEnabled = this[WEB_SUGGESTIONS_KEY] ?: defaults.webSuggestionsEnabled,
+            webSearchEngine = this[WEB_SEARCH_ENGINE_KEY]
+                ?.let { name -> WebSearchEngine.entries.firstOrNull { it.name == name } }
+                ?: defaults.webSearchEngine,
+            contactsEnabled = this[CONTACTS_ENABLED_KEY] ?: defaults.contactsEnabled,
+            smartSuggestionsEnabled = this[SMART_SUGGESTIONS_KEY] ?: defaults.smartSuggestionsEnabled,
+            calculatorEnabled = this[CALCULATOR_ENABLED_KEY] ?: defaults.calculatorEnabled,
             textShadowEnabled = this[TEXT_SHADOW_KEY] ?: defaults.textShadowEnabled,
             uiScale = (this[UI_SCALE_KEY] ?: defaults.uiScale).coerceIn(0.85f, 1.3f),
             textColorPreset = this[TEXT_COLOR_KEY]
@@ -213,6 +287,17 @@ class SettingsRepository(context: Context) {
         this[HIDE_ALPHABET_KEY] = settings.hideAlphabet
         this[HIDE_FAVORITE_NAMES_KEY] = settings.hideFavoriteNames
         this[DRAWER_DIM_KEY] = settings.drawerDim
+        this[CLOCK_TOP_OFFSET_KEY] = settings.clockTopOffsetDp.coerceIn(-40f, 240f)
+        this[CLOCK_H_OFFSET_KEY] = settings.clockHorizontalOffsetDp.coerceIn(-28f, 80f)
+        this[FAVORITES_TOP_SPACING_KEY] = settings.favoritesTopSpacingDp.coerceIn(0f, 80f)
+        this[FAVORITE_ITEM_SPACING_KEY] = settings.favoriteItemSpacingDp.coerceIn(0f, 20f)
+        this[MEDIA_WIDGET_POSITION_KEY] = settings.mediaWidgetPosition.name
+        this[SHOW_SEARCH_FAB_KEY] = settings.showSearchFab
+        this[WEB_SUGGESTIONS_KEY] = settings.webSuggestionsEnabled
+        this[WEB_SEARCH_ENGINE_KEY] = settings.webSearchEngine.name
+        this[CONTACTS_ENABLED_KEY] = settings.contactsEnabled
+        this[SMART_SUGGESTIONS_KEY] = settings.smartSuggestionsEnabled
+        this[CALCULATOR_ENABLED_KEY] = settings.calculatorEnabled
         this[TEXT_SHADOW_KEY] = settings.textShadowEnabled
         this[UI_SCALE_KEY] = settings.uiScale.coerceIn(0.85f, 1.3f)
 
@@ -261,6 +346,19 @@ class SettingsRepository(context: Context) {
         val HIDE_ALPHABET_KEY = booleanPreferencesKey("hideAlphabet")
         val HIDE_FAVORITE_NAMES_KEY = booleanPreferencesKey("hideFavoriteNames")
         val DRAWER_DIM_KEY = booleanPreferencesKey("drawerDim")
+        val CLOCK_TOP_OFFSET_KEY = floatPreferencesKey("clockTopOffsetDp")
+        val CLOCK_H_OFFSET_KEY = floatPreferencesKey("clockHorizontalOffsetDp")
+        val FAVORITES_TOP_SPACING_KEY = floatPreferencesKey("favoritesTopSpacingDp")
+        val FAVORITE_ITEM_SPACING_KEY = floatPreferencesKey("favoriteItemSpacingDp")
+        val MEDIA_WIDGET_POSITION_KEY = stringPreferencesKey("mediaWidgetPosition")
+        val SHOW_SEARCH_FAB_KEY = booleanPreferencesKey("showSearchFab")
+        val WEB_SUGGESTIONS_KEY = booleanPreferencesKey("webSuggestionsEnabled")
+        val WEB_SEARCH_ENGINE_KEY = stringPreferencesKey("webSearchEngine")
+        val CONTACTS_ENABLED_KEY = booleanPreferencesKey("contactsEnabled")
+        val SMART_SUGGESTIONS_KEY = booleanPreferencesKey("smartSuggestionsEnabled")
+        val CALCULATOR_ENABLED_KEY = booleanPreferencesKey("calculatorEnabled")
+        val SEARCH_RECENT_KEY = stringPreferencesKey("search_recent")
+        val SEARCH_COUNTS_KEY = stringPreferencesKey("search_counts")
         val MIKU_MIGRATED_KEY = booleanPreferencesKey("miku_theme_v4_migrated")
         val ARCTICONS_AUTO_KEY = booleanPreferencesKey("arcticons_auto_applied")
     }

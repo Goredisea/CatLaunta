@@ -249,6 +249,127 @@ fun MountainGlyphIcon(tint: Color) {
 }
 
 @Composable
+fun GlobeGlyphIcon(tint: Color, modifier: Modifier = Modifier.size(22.dp)) {
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.09f
+        val radius = size.minDimension * 0.42f
+        drawCircle(tint, radius, center, style = Stroke(width = stroke))
+        drawOval(
+            color = tint,
+            topLeft = Offset(center.x - radius * 0.45f, center.y - radius),
+            size = androidx.compose.ui.geometry.Size(radius * 0.9f, radius * 2),
+            style = Stroke(width = stroke * 0.8f),
+        )
+        drawLine(tint, Offset(center.x - radius, center.y), Offset(center.x + radius, center.y), stroke * 0.8f)
+    }
+}
+
+@Composable
+fun PersonGlyphIcon(tint: Color, modifier: Modifier = Modifier.size(22.dp)) {
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.09f
+        drawCircle(tint, size.minDimension * 0.16f, Offset(center.x, size.height * 0.34f))
+        drawArc(
+            color = tint,
+            startAngle = 180f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(size.width * 0.18f, size.height * 0.52f),
+            size = androidx.compose.ui.geometry.Size(size.width * 0.64f, size.height * 0.52f),
+            style = Stroke(width = stroke, cap = StrokeCap.Round),
+        )
+    }
+}
+
+@Composable
+fun SparkleGlyphIcon(tint: Color, modifier: Modifier = Modifier.size(22.dp)) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val path = Path().apply {
+            moveTo(w * 0.5f, h * 0.05f)
+            lineTo(w * 0.62f, h * 0.38f)
+            lineTo(w * 0.95f, h * 0.5f)
+            lineTo(w * 0.62f, h * 0.62f)
+            lineTo(w * 0.5f, h * 0.95f)
+            lineTo(w * 0.38f, h * 0.62f)
+            lineTo(w * 0.05f, h * 0.5f)
+            lineTo(w * 0.38f, h * 0.38f)
+            close()
+        }
+        drawPath(path, tint)
+    }
+}
+
+@Composable
+fun CalculatorGlyphIcon(tint: Color, modifier: Modifier = Modifier.size(22.dp)) {
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.09f
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(size.width * 0.20f, size.height * 0.08f),
+            size = androidx.compose.ui.geometry.Size(size.width * 0.60f, size.height * 0.84f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.10f),
+            style = Stroke(width = stroke),
+        )
+        drawRect(tint, Offset(size.width * 0.32f, size.height * 0.18f), androidx.compose.ui.geometry.Size(size.width * 0.36f, size.height * 0.12f))
+        val dotR = size.minDimension * 0.045f
+        for (row in 0..2) {
+            for (col in 0..2) {
+                drawCircle(
+                    tint,
+                    dotR,
+                    Offset(size.width * (0.34f + col * 0.16f), size.height * (0.46f + row * 0.16f)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SwipeUpGlyphIcon(tint: Color, modifier: Modifier = Modifier.size(22.dp)) {
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.10f
+        val cx = size.width / 2f
+        drawLine(tint, Offset(cx, size.height * 0.88f), Offset(cx, size.height * 0.16f), stroke, StrokeCap.Round)
+        drawLine(tint, Offset(cx, size.height * 0.16f), Offset(cx - size.width * 0.20f, size.height * 0.36f), stroke, StrokeCap.Round)
+        drawLine(tint, Offset(cx, size.height * 0.16f), Offset(cx + size.width * 0.20f, size.height * 0.36f), stroke, StrokeCap.Round)
+        drawLine(tint, Offset(size.width * 0.18f, size.height * 0.92f), Offset(size.width * 0.82f, size.height * 0.92f), stroke, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun KeyboardGlyphIcon(tint: Color, modifier: Modifier = Modifier.size(26.dp)) {
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.08f
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(size.width * 0.06f, size.height * 0.22f),
+            size = androidx.compose.ui.geometry.Size(size.width * 0.88f, size.height * 0.56f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.09f),
+            style = Stroke(width = stroke),
+        )
+        val dotR = size.minDimension * 0.04f
+        for (row in 0..1) {
+            for (col in 0..6) {
+                drawCircle(
+                    tint,
+                    dotR,
+                    Offset(size.width * (0.20f + col * 0.10f), size.height * (0.38f + row * 0.14f)),
+                )
+            }
+        }
+        drawLine(
+            tint,
+            Offset(size.width * 0.32f, size.height * 0.68f),
+            Offset(size.width * 0.68f, size.height * 0.68f),
+            stroke,
+            StrokeCap.Round,
+        )
+    }
+}
+
+@Composable
 fun MoreDotsGlyphIcon(tint: Color) {
     Canvas(Modifier.size(22.dp)) {
         val dotRadius = size.minDimension * 0.09f

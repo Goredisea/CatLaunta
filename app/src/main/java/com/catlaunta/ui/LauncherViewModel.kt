@@ -78,6 +78,12 @@ class LauncherViewModel(
     val appCategoryOverrides: StateFlow<Map<String, AppCategory>> =
         _appCategoryOverrides.asStateFlow()
 
+    private val _searchRecent = MutableStateFlow<List<String>>(emptyList())
+    val searchRecent: StateFlow<List<String>> = _searchRecent.asStateFlow()
+
+    private val _searchCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val searchCounts: StateFlow<Map<String, Int>> = _searchCounts.asStateFlow()
+
     private val _accessibilityEnabled = MutableStateFlow(false)
     val accessibilityEnabled: StateFlow<Boolean> = _accessibilityEnabled.asStateFlow()
 
@@ -158,6 +164,12 @@ class LauncherViewModel(
         }
         viewModelScope.launch {
             preferences.appCategoryOverridesFlow.collect { _appCategoryOverrides.value = it }
+        }
+        viewModelScope.launch {
+            preferences.searchRecentFlow.collect { _searchRecent.value = it }
+        }
+        viewModelScope.launch {
+            preferences.searchCountsFlow.collect { _searchCounts.value = it }
         }
         reload()
         refreshIconPacks()
@@ -328,6 +340,19 @@ class LauncherViewModel(
 
     suspend fun hasPackIconFor(app: AppInfo, packPackage: String?): Boolean =
         repository.hasPackIcon(app, packPackage)
+
+    /** Records a launch that started from Search (for smart suggestions). */
+    fun recordSearchLaunch(packageName: String) {
+        if (packageName.isBlank()) return
+        val recent = (listOf(packageName) + _searchRecent.value).distinct().take(12)
+        val counts = _searchCounts.value + (packageName to ((_searchCounts.value[packageName] ?: 0) + 1))
+        _searchRecent.value = recent
+        _searchCounts.value = counts
+        viewModelScope.launch {
+            preferences.setSearchRecent(recent)
+            preferences.setSearchCounts(counts)
+        }
+    }
 
     fun dismissNotification(key: String) = NotificationDetailStore.cancel(key)
 

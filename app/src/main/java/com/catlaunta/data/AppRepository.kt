@@ -77,15 +77,20 @@ class AppRepository(context: Context) {
                 )
             }.getOrNull() ?: IconCache.asImage(fallback(label, style))
 
-            val category = runCatching {
-                packageManager.getApplicationInfo(packageName, 0).category
-            }.getOrDefault(-1)
+            val appInfoFlags = runCatching {
+                packageManager.getApplicationInfo(packageName, 0)
+            }.getOrNull()
+            val category = appInfoFlags?.category ?: -1
+            val firstInstallTime = runCatching {
+                packageManager.getPackageInfo(packageName, 0).firstInstallTime
+            }.getOrDefault(0L)
             result += AppInfo(
                 label = label.trim(),
                 packageName = packageName,
                 activityName = activityName,
                 icon = icon,
                 category = category,
+                firstInstallTime = firstInstallTime,
             )
         }
 

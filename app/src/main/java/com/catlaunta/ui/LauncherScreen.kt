@@ -58,6 +58,8 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     val folders by viewModel.appFolders.collectAsState()
     val aliases by viewModel.appAliases.collectAsState()
     val categoryOverrides by viewModel.appCategoryOverrides.collectAsState()
+    val searchRecent by viewModel.searchRecent.collectAsState()
+    val searchCounts by viewModel.searchCounts.collectAsState()
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -200,8 +202,16 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
                 apps = visibleApps,
                 favoriteApps = favoriteApps,
                 uiScale = settings.uiScale,
+                settings = settings,
+                recentPackages = searchRecent,
+                searchCounts = searchCounts,
+                notificationPreviews = notificationPreviews,
+                onUpdateSettings = { transform -> viewModel.updateSettings(transform) },
                 onClose = { searchOpen = false },
-                onLaunch = ::launchApp,
+                onLaunch = { app ->
+                    viewModel.recordSearchLaunch(app.packageName)
+                    launchApp(app)
+                },
                 onLongPress = { app ->
                     searchOpen = false
                     popupTarget = PopupTarget.App(app.packageName)
