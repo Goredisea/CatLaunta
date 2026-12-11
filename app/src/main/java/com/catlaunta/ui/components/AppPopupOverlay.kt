@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -73,7 +74,7 @@ sealed interface PopupTarget {
 }
 
 private val PopupDanger = Color(0xFFFF8080)
-private val PopupShape = RoundedCornerShape(6.dp)
+private val PopupShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 
 /**
  * Retro floating pop-up for one app (or one folder): centered dark card with
@@ -108,6 +109,7 @@ fun AppPopupOverlay(
     onRenameFolder: (String) -> Unit,
     onRemoveAppFromFolder: (String) -> Unit,
     onDeleteFolder: () -> Unit,
+    onOpenSettings: () -> Unit = {},
 ) {
     val palette = LocalLauncherPalette.current
     Box(
@@ -121,22 +123,20 @@ fun AppPopupOverlay(
                 indication = null,
                 onClick = onDismiss,
             ),
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.BottomCenter,
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth(0.88f)
-                .widthIn(max = 340.dp)
-                .heightIn(max = 580.dp)
+                .fillMaxWidth()
+                .heightIn(max = 640.dp)
                 .clip(PopupShape)
-                .background(palette.sheet.copy(alpha = 0.92f))
-                .border(1.5.dp, palette.text, PopupShape)
+                .background(Color.Black)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {},
                 )
-                .padding(16.dp),
+                .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
             Column(
                 modifier = Modifier
@@ -169,6 +169,7 @@ fun AppPopupOverlay(
                                 effectiveCategory = effectiveCategory,
                                 onSetAppCategory = onSetAppCategory,
                                 onDismiss = onDismiss,
+                                onOpenSettings = onOpenSettings,
                             )
                         }
                     }
@@ -215,6 +216,7 @@ private fun AppPopupContent(
     effectiveCategory: AppCategory,
     onSetAppCategory: (AppCategory?) -> Unit,
     onDismiss: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val palette = LocalLauncherPalette.current
     val fonts = LocalLauncherFonts.current
@@ -240,7 +242,7 @@ private fun AppPopupContent(
             bitmap = app.icon,
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.size(38.dp),
+            modifier = Modifier.size(40.dp),
         )
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -268,6 +270,7 @@ private fun AppPopupContent(
         }
     }
 
+    PopupDivider()
     if (notificationDetail != null) {
         Spacer(Modifier.height(14.dp))
         PopupSectionTitle(stringResource(R.string.popup_notifications))
@@ -563,6 +566,12 @@ private fun AppPopupContent(
         icon = Icons.Filled.Delete,
         danger = true,
         onClick = onUninstall,
+    )
+    PopupDivider()
+    PopupActionRow(
+        label = stringResource(R.string.settings_title),
+        icon = Icons.Filled.Settings,
+        onClick = onOpenSettings,
     )
 }
 
@@ -862,3 +871,12 @@ private fun categoryLabel(category: AppCategory): String = stringResource(
         AppCategory.GAMES -> R.string.category_games
     },
 )
+
+
+@Composable
+private fun PopupDivider() {
+    androidx.compose.material3.HorizontalDivider(
+        color = Color.White.copy(alpha = 0.08f),
+        modifier = Modifier.padding(vertical = 10.dp),
+    )
+}

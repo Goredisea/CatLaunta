@@ -292,6 +292,10 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
                 onDeleteFolder = {
                     folder?.let { viewModel.deleteFolder(it.id) }
                 },
+                onOpenSettings = {
+                    popupTarget = null
+                    openSettings()
+                },
             )
         }
 
