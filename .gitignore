@@ -8,3 +8,7 @@ app/build/
 captures/
 .externalNativeBuild/
 .cxx/
+
+# Local reference assets (not versioned)
+/img/
+/sources/
