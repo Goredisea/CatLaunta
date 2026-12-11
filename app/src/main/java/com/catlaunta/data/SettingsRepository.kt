@@ -237,7 +237,6 @@ class SettingsRepository(context: Context) {
             hideStatusBar = this[HIDE_STATUS_BAR_KEY] ?: defaults.hideStatusBar,
             hideAlphabet = this[HIDE_ALPHABET_KEY] ?: defaults.hideAlphabet,
             hideFavoriteNames = this[HIDE_FAVORITE_NAMES_KEY] ?: defaults.hideFavoriteNames,
-            drawerDim = this[DRAWER_DIM_KEY] ?: defaults.drawerDim,
             clockTopOffsetDp = (this[CLOCK_TOP_OFFSET_KEY] ?: defaults.clockTopOffsetDp).coerceIn(-40f, 240f),
             clockHorizontalOffsetDp = (this[CLOCK_H_OFFSET_KEY] ?: defaults.clockHorizontalOffsetDp).coerceIn(-28f, 80f),
             favoritesTopSpacingDp = (this[FAVORITES_TOP_SPACING_KEY] ?: defaults.favoritesTopSpacingDp).coerceIn(0f, 80f),
@@ -288,7 +287,6 @@ class SettingsRepository(context: Context) {
         this[HIDE_STATUS_BAR_KEY] = settings.hideStatusBar
         this[HIDE_ALPHABET_KEY] = settings.hideAlphabet
         this[HIDE_FAVORITE_NAMES_KEY] = settings.hideFavoriteNames
-        this[DRAWER_DIM_KEY] = settings.drawerDim
         this[CLOCK_TOP_OFFSET_KEY] = settings.clockTopOffsetDp.coerceIn(-40f, 240f)
         this[CLOCK_H_OFFSET_KEY] = settings.clockHorizontalOffsetDp.coerceIn(-28f, 80f)
         this[FAVORITES_TOP_SPACING_KEY] = settings.favoritesTopSpacingDp.coerceIn(0f, 80f)
@@ -351,7 +349,6 @@ class SettingsRepository(context: Context) {
         val HIDE_STATUS_BAR_KEY = booleanPreferencesKey("hideStatusBar")
         val HIDE_ALPHABET_KEY = booleanPreferencesKey("hideAlphabet")
         val HIDE_FAVORITE_NAMES_KEY = booleanPreferencesKey("hideFavoriteNames")
-        val DRAWER_DIM_KEY = booleanPreferencesKey("drawerDim")
         val CLOCK_TOP_OFFSET_KEY = floatPreferencesKey("clockTopOffsetDp")
         val CLOCK_H_OFFSET_KEY = floatPreferencesKey("clockHorizontalOffsetDp")
         val FAVORITES_TOP_SPACING_KEY = floatPreferencesKey("favoritesTopSpacingDp")

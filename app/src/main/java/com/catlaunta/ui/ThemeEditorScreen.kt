@@ -224,7 +224,7 @@ fun ThemeEditorScreen(
                     Icon(
                         imageVector = Icons.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.editor_discard),
-                        tint = palette.text,
+                        tint = Color(0xFF101522),
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -234,7 +234,7 @@ fun ThemeEditorScreen(
                         .width(66.dp)
                         .height(46.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(EditorCardColor)
+                        .background(palette.pinkAccent)
                         .clickable {
                             viewModel.updateSettings { current }
                             onClose()
@@ -244,7 +244,7 @@ fun ThemeEditorScreen(
                     Icon(
                         imageVector = Icons.Filled.Check,
                         contentDescription = stringResource(R.string.editor_save),
-                        tint = palette.text,
+                        tint = Color(0xFF101522),
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -316,11 +316,12 @@ private fun EditorCircleButton(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val palette = LocalLauncherPalette.current
     Box(
         modifier = Modifier
             .size(46.dp)
             .clip(CircleShape)
-            .background(EditorCardColor)
+            .background(palette.pinkAccent)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -411,10 +412,11 @@ private fun EditorPillBar(
     selected: EditorTab?,
     onSelect: (EditorTab) -> Unit,
 ) {
+    val palette = LocalLauncherPalette.current
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(28.dp))
-            .background(EditorCardColor)
+            .background(palette.pinkAccent)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -478,7 +480,7 @@ private fun PillButton(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        content(if (selected) palette.accent else palette.secondary)
+        content(Color(0xFF101522))
         // contentDescription kept for accessibility via semantics below.
         Box(Modifier.size(1.dp))
     }
@@ -527,7 +529,7 @@ private fun AppearanceCardRow(
             .fillMaxWidth()
             .padding(bottom = 8.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF16181D))
+            .background(Color(0xFF232A3F))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -537,7 +539,7 @@ private fun AppearanceCardRow(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.07f)),
+                    .background(Color(0xFF36415E)),
                 contentAlignment = Alignment.Center,
             ) {
                 leading(palette.text)
@@ -580,7 +582,7 @@ private fun AppearanceCardBox(content: @Composable () -> Unit) {
             .fillMaxWidth()
             .padding(bottom = 8.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF16181D))
+            .background(Color(0xFF232A3F))
             .padding(14.dp),
     ) {
         content()
@@ -1237,13 +1239,6 @@ private fun MorePanel(
         checked = draft.hideFavoriteNames,
         leading = { tint -> EyeGlyphIcon(tint, slashed = true) },
         onToggle = { updateDraft { it.copy(hideFavoriteNames = !it.hideFavoriteNames) } },
-    )
-    PanelSwitch(
-        title = stringResource(R.string.settings_dim_wallpaper),
-        subtitle = stringResource(R.string.settings_dim_wallpaper_sub),
-        checked = draft.drawerDim,
-        leading = { tint -> MountainGlyphIcon(tint) },
-        onToggle = { updateDraft { it.copy(drawerDim = !it.drawerDim) } },
     )
     PanelSectionLabel(stringResource(R.string.editor_widget_position))
     RadioRow(

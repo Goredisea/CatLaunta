@@ -59,7 +59,7 @@ fun launcherPalette(preset: LauncherColorPreset): LauncherPalette {
         rowPressed = text.copy(alpha = 0.10f),
         shadow = Color.Black.copy(alpha = 0.65f),
         glass = text.copy(alpha = 0.12f),
-        pinkAccent = Color(0xFFE588B8),
+        pinkAccent = Color(0xFFA8B5E0),
         cyanAccent = Color(0xFF5CE1E6),
     )
 }
@@ -85,9 +85,9 @@ fun CatLauntaTheme(
     val densityShadow = if (settings.textShadowEnabled) {
         with(density) {
             Shadow(
-                color = Color.Black.copy(alpha = 0.85f),
-                offset = Offset(1.5.dp.toPx(), 1.5.dp.toPx()),
-                blurRadius = 3.dp.toPx(),
+                color = Color.Black.copy(alpha = 0.65f),
+                offset = Offset(1.dp.toPx(), 1.dp.toPx()),
+                blurRadius = 2.dp.toPx(),
             )
         }
     } else {

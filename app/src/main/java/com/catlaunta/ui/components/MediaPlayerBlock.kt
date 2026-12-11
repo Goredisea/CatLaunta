@@ -82,8 +82,8 @@ fun MediaPlayerBlock(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                    .size(48.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
                     .background(palette.glass)
                     .clickable { onOpenPlayer() },
                 contentAlignment = Alignment.Center,
@@ -107,10 +107,10 @@ fun MediaPlayerBlock(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = state.title,
-                    color = palette.text,
+                    color = Color(0xFFDCE5C8),
                     fontFamily = fonts.body,
-                    fontSize = 17.sp,
-                    lineHeight = 21.sp,
+                    fontSize = 15.sp,
+                    lineHeight = 19.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Clip,
@@ -121,10 +121,10 @@ fun MediaPlayerBlock(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = state.subtitle,
-                        color = palette.text.copy(alpha = 0.80f),
+                        color = palette.text.copy(alpha = 0.75f),
                         fontFamily = fonts.body,
-                        fontSize = 13.sp,
-                        lineHeight = 17.sp,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Clip,
                         style = TextStyle(shadow = LocalLauncherShadow.current),
@@ -136,7 +136,7 @@ fun MediaPlayerBlock(
 
         Row(
             modifier = Modifier.padding(top = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PixelControl(
@@ -196,7 +196,7 @@ private fun PixelControl(
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(20.dp)) {
+        Canvas(Modifier.size(18.dp)) {
             drawPixelGlyph(glyph, tint)
         }
     }

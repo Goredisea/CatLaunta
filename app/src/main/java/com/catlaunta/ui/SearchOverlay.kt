@@ -152,7 +152,7 @@ fun SearchOverlay(
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .imePadding()
-            .background(Color.Black.copy(alpha = 0.60f)),
+            .background(Color(0xFF0B0E17).copy(alpha = 0.78f)),
     ) {
         Column(
             modifier = Modifier
@@ -163,9 +163,9 @@ fun SearchOverlay(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(48.dp)
                     .clip(RoundedCornerShape(28.dp))
-                    .background(Color(0xFF08090C))
+                    .background(Color(0xFF171C28))
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -410,7 +410,7 @@ fun SearchOverlay(
                 .padding(end = 18.dp, bottom = navBottom + 18.dp)
                 .size(54.dp)
                 .clip(CircleShape)
-                .background(Color(0xFFF2A7CE))
+                .background(Color(0xFFA8B5E0))
                 .clickable {
                     focusRequester.requestFocus()
                     keyboard?.show()

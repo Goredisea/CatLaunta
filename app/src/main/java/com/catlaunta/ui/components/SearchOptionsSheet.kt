@@ -175,7 +175,7 @@ private fun SearchOptionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF16181D))
+            .background(Color(0xFF232A3F))
             .then(if (onRowClick != null) Modifier.clickable(onClick = onRowClick) else Modifier)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -187,7 +187,7 @@ private fun SearchOptionRow(
                 .background(palette.pinkAccent),
             contentAlignment = Alignment.Center,
         ) {
-            glyph(Color(0xFF1B1E33))
+            glyph(Color(0xFF101522))
         }
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {

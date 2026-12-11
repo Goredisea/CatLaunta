@@ -242,7 +242,7 @@ private fun AppPopupContent(
             bitmap = app.icon,
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier.size(28.dp),
         )
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -769,7 +769,7 @@ private fun PopupActionRow(
                 imageVector = icon,
                 contentDescription = null,
                 tint = tint ?: if (danger) PopupDanger else palette.secondary,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
         Spacer(Modifier.width(14.dp))

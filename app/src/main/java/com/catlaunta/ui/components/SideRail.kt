@@ -219,12 +219,12 @@ private fun WaveRail(
                     topPx + driftPx + cellPx / 2f,
                     topPx + driftPx + railHeightPx - cellPx / 2f,
                 )
-            val bubbleYDp = with(density) { (bubbleCenter - 23.dp.toPx()).toDp() }
+            val bubbleYDp = with(density) { (bubbleCenter - 22.dp.toPx()).toDp() }
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .offset(x = (-38).dp, y = bubbleYDp)
-                    .size(46.dp)
+                    .size(44.dp)
                     .graphicsLayer {
                         alpha = wave
                         val scale = 0.85f + wave * 0.15f

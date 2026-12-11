@@ -335,10 +335,10 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
 @Composable
 private fun ScrimBackground(settings: LauncherSettings) {
     val palette = LocalLauncherPalette.current
-    val dim = settings.dim.coerceIn(0f, 1f)
-    val base = 0.08f + dim * 0.16f
-    val top = (0.12f + dim * 0.58f).coerceAtMost(0.86f)
-    val bottom = (0.04f + dim * 0.22f).coerceAtMost(0.4f)
+    val homeDim = settings.dim.coerceIn(0f, 0.08f)
+    val base = homeDim
+    val top = (0.04f + homeDim * 0.8f).coerceAtMost(0.20f)
+    val bottom = (homeDim * 0.6f).coerceAtMost(0.12f)
 
     Box(Modifier.fillMaxSize().background(palette.scrim.copy(alpha = base)))
     Box(

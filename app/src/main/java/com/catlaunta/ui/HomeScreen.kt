@@ -53,7 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -336,18 +335,6 @@ fun HomeScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        colorStops = arrayOf(
-                            0f to Color.Black.copy(alpha = 0.38f),
-                            0.75f to Color.Transparent,
-                        ),
-                    ),
-                ),
-        )
         AnimatedContent(
             targetState = drawerOpen,
             transitionSpec = {
@@ -411,14 +398,14 @@ fun HomeScreen(
                     .padding(end = 18.dp, bottom = navBottom + 18.dp)
                     .size(54.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFD870A6))
+                    .background(Color(0xFFA8B5E0))
                     .clickable { onOpenSearch() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Filled.Search,
                     contentDescription = stringResource(R.string.search_apps),
-                    tint = Color.White,
+                    tint = Color(0xFF101522),
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -450,7 +437,7 @@ fun HomeScreen(
                 .graphicsLayer { alpha = railAlpha }
                 .padding(
                     top = statusTop + 28.dp,
-                    end = 4.dp,
+                    end = 6.dp,
                     bottom = navBottom + 28.dp,
                 ),
         )
@@ -515,7 +502,7 @@ private fun HomePage(
             }
             .nestedScroll(pullGestures),
         contentPadding = PaddingValues(
-            start = 28.dp,
+            start = 24.dp,
             end = 52.dp,
             top = statusTop + 8.dp,
             bottom = navBottom + 28.dp,
@@ -598,7 +585,7 @@ private fun HomePage(
                     onClick = { onLaunch(row.app) },
                     onLongClick = { onLongPress(row.app) },
                     iconSize = settings.iconSizeDp.dp,
-                    labelSize = 18.sp,
+                    labelSize = 16.sp,
                     notificationPreview = notificationPreviews[row.app.packageName],
                     hideLabel = settings.hideFavoriteNames,
                     swipeEnabled = true,
@@ -616,7 +603,7 @@ private fun HomePage(
                             onClick = { onOpenFolder(folder) },
                             onLongClick = { onOpenFolder(folder) },
                             iconSize = settings.iconSizeDp.dp,
-                            labelSize = 18.sp,
+                            labelSize = 16.sp,
                             hideLabel = settings.hideFavoriteNames,
                             swipeEnabled = true,
                             onSwipeOpen = { onOpenFolder(folder) },
@@ -634,7 +621,7 @@ private fun HomePage(
                     onClick = { onLaunch(row.app) },
                     onLongClick = { onLongPress(row.app) },
                     iconSize = settings.iconSizeDp.dp,
-                    labelSize = 18.sp,
+                    labelSize = 16.sp,
                 )
 
                 HomeRow.FavoritesHint -> FavoritesHint(
@@ -694,6 +681,11 @@ private fun DrawerPage(
     val closeState = rememberUpdatedState(onCloseDrawer)
 
     Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color(0xFF0D1322).copy(alpha = 0.72f)),
+        )
         LazyColumn(
             state = listState,
             userScrollEnabled = userScrollEnabled,
@@ -717,7 +709,7 @@ private fun DrawerPage(
                     )
                 },
             contentPadding = PaddingValues(
-                start = 28.dp,
+                start = 24.dp,
                 end = 52.dp,
                 top = statusTop + 8.dp,
                 bottom = navBottom + 28.dp,
@@ -743,7 +735,7 @@ private fun DrawerPage(
                         onClick = { onLaunch(row.app) },
                         onLongClick = { onLongPress(row.app) },
                         iconSize = settings.iconSizeDp.dp,
-                        labelSize = 18.sp,
+                        labelSize = 16.sp,
                         notificationPreview = notificationPreviews[row.app.packageName],
                     )
                 }
@@ -775,13 +767,6 @@ private fun DrawerPage(
                 )
             }
         }
-        }
-        if (settings.drawerDim) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.22f)),
-            )
         }
     }
 }

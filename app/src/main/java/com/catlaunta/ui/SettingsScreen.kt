@@ -151,13 +151,7 @@ fun SettingsScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                if (destination == SettingsDestination.ADVANCED) {
-                    androidx.compose.ui.graphics.Color.Black
-                } else {
-                    palette.sheet
-                },
-            ),
+            .background(androidx.compose.ui.graphics.Color.Black),
     ) {
         when {
             editingFavorites -> FavoritesEditorScreen(
