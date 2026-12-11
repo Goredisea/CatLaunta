@@ -610,7 +610,14 @@ fun HomeScreen(
                 .padding(
                     top = statusTop + 28.dp,
                     end = 6.dp,
-                    bottom = navBottom + 28.dp,
+                    // In the drawer the rail ends above the search FAB
+                    // (54.dp tall + 18.dp bottom margin + 12.dp gap) so the
+                    // last letters and the scrub bubble never merge with it.
+                    bottom = if (drawerOpen && settings.showSearchFab) {
+                        navBottom + 84.dp
+                    } else {
+                        navBottom + 28.dp
+                    },
                 ),
         )
     }
