@@ -203,6 +203,52 @@ fun GestureGlyphIcon(tint: Color) {
 }
 
 @Composable
+fun EyeGlyphIcon(tint: Color, slashed: Boolean = false) {
+    Canvas(Modifier.size(22.dp)) {
+        val stroke = size.minDimension * 0.09f
+        drawOval(
+            color = tint,
+            topLeft = Offset(size.width * 0.06f, size.height * 0.28f),
+            size = androidx.compose.ui.geometry.Size(size.width * 0.88f, size.height * 0.44f),
+            style = Stroke(width = stroke),
+        )
+        drawCircle(tint, size.minDimension * 0.11f, center)
+        if (slashed) {
+            drawLine(
+                tint,
+                Offset(size.width * 0.14f, size.height * 0.86f),
+                Offset(size.width * 0.88f, size.height * 0.14f),
+                stroke,
+                StrokeCap.Round,
+            )
+        }
+    }
+}
+
+@Composable
+fun MountainGlyphIcon(tint: Color) {
+    Canvas(Modifier.size(22.dp)) {
+        val stroke = size.minDimension * 0.09f
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(size.width * 0.08f, size.height * 0.14f),
+            size = androidx.compose.ui.geometry.Size(size.width * 0.84f, size.height * 0.72f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.08f),
+            style = Stroke(width = stroke),
+        )
+        drawCircle(tint, size.minDimension * 0.07f, Offset(size.width * 0.30f, size.height * 0.34f))
+        val path = Path().apply {
+            moveTo(size.width * 0.16f, size.height * 0.76f)
+            lineTo(size.width * 0.42f, size.height * 0.46f)
+            lineTo(size.width * 0.58f, size.height * 0.62f)
+            lineTo(size.width * 0.68f, size.height * 0.52f)
+            lineTo(size.width * 0.84f, size.height * 0.76f)
+        }
+        drawPath(path, tint, style = Stroke(width = stroke, cap = StrokeCap.Round))
+    }
+}
+
+@Composable
 fun MoreDotsGlyphIcon(tint: Color) {
     Canvas(Modifier.size(22.dp)) {
         val dotRadius = size.minDimension * 0.09f

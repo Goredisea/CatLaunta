@@ -25,6 +25,8 @@ data class LauncherSettings(
     val customFontFileName: String? = null,
     val customFontDisplayName: String? = null,
     val dim: Float = 0.25f,
-    /** Integrated Miku wallpaper instead of the system wallpaper. */
-    val useDefaultWallpaper: Boolean = true,
+    val hideStatusBar: Boolean = false,
+    val hideAlphabet: Boolean = false,
+    val hideFavoriteNames: Boolean = false,
+    val drawerDim: Boolean = false,
 )

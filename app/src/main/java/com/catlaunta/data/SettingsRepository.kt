@@ -175,7 +175,10 @@ class SettingsRepository(context: Context) {
                 ?.let { name -> SideRailMode.entries.firstOrNull { it.name == name } }
                 ?: defaults.sideRailMode,
             showMediaWidget = this[SHOW_MEDIA_WIDGET_KEY] ?: defaults.showMediaWidget,
-            useDefaultWallpaper = this[USE_DEFAULT_WALLPAPER_KEY] ?: defaults.useDefaultWallpaper,
+            hideStatusBar = this[HIDE_STATUS_BAR_KEY] ?: defaults.hideStatusBar,
+            hideAlphabet = this[HIDE_ALPHABET_KEY] ?: defaults.hideAlphabet,
+            hideFavoriteNames = this[HIDE_FAVORITE_NAMES_KEY] ?: defaults.hideFavoriteNames,
+            drawerDim = this[DRAWER_DIM_KEY] ?: defaults.drawerDim,
             textShadowEnabled = this[TEXT_SHADOW_KEY] ?: defaults.textShadowEnabled,
             uiScale = (this[UI_SCALE_KEY] ?: defaults.uiScale).coerceIn(0.85f, 1.3f),
             textColorPreset = this[TEXT_COLOR_KEY]
@@ -206,7 +209,10 @@ class SettingsRepository(context: Context) {
         this[DOUBLE_TAP_KEY] = settings.doubleTapAction.name
         this[SIDE_RAIL_MODE_KEY] = settings.sideRailMode.name
         this[SHOW_MEDIA_WIDGET_KEY] = settings.showMediaWidget
-        this[USE_DEFAULT_WALLPAPER_KEY] = settings.useDefaultWallpaper
+        this[HIDE_STATUS_BAR_KEY] = settings.hideStatusBar
+        this[HIDE_ALPHABET_KEY] = settings.hideAlphabet
+        this[HIDE_FAVORITE_NAMES_KEY] = settings.hideFavoriteNames
+        this[DRAWER_DIM_KEY] = settings.drawerDim
         this[TEXT_SHADOW_KEY] = settings.textShadowEnabled
         this[UI_SCALE_KEY] = settings.uiScale.coerceIn(0.85f, 1.3f)
 
@@ -251,7 +257,10 @@ class SettingsRepository(context: Context) {
         val SWIPE_DOWN_KEY = stringPreferencesKey("gestureSwipeDown")
         val DOUBLE_TAP_KEY = stringPreferencesKey("gestureDoubleTap")
         val SIDE_RAIL_MODE_KEY = stringPreferencesKey("sideRailMode")
-        val USE_DEFAULT_WALLPAPER_KEY = booleanPreferencesKey("useDefaultWallpaper")
+        val HIDE_STATUS_BAR_KEY = booleanPreferencesKey("hideStatusBar")
+        val HIDE_ALPHABET_KEY = booleanPreferencesKey("hideAlphabet")
+        val HIDE_FAVORITE_NAMES_KEY = booleanPreferencesKey("hideFavoriteNames")
+        val DRAWER_DIM_KEY = booleanPreferencesKey("drawerDim")
         val MIKU_MIGRATED_KEY = booleanPreferencesKey("miku_theme_v4_migrated")
         val ARCTICONS_AUTO_KEY = booleanPreferencesKey("arcticons_auto_applied")
     }

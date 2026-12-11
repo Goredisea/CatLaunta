@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,9 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,8 +79,10 @@ import com.catlaunta.R
 import com.catlaunta.ui.components.MoreDotsGlyphIcon
 import com.catlaunta.ui.components.PaletteGlyphIcon
 import com.catlaunta.ui.components.GestureGlyphIcon
+import com.catlaunta.ui.components.MountainGlyphIcon
 import com.catlaunta.ui.theme.LocalLauncherFonts
 import com.catlaunta.ui.theme.LocalLauncherPalette
+import com.catlaunta.ui.theme.LocalLauncherShadow
 
 private enum class SettingsDestination {
     HUB,
@@ -118,6 +125,7 @@ fun SettingsScreen(
     var destination by remember { mutableStateOf(SettingsDestination.HUB) }
     var editingFavorites by remember { mutableStateOf(false) }
     var showCrash by remember { mutableStateOf(false) }
+    var showLicenses by remember { mutableStateOf(false) }
 
     BackHandler(enabled = destination != SettingsDestination.HUB || editingFavorites) {
         when {
@@ -143,7 +151,13 @@ fun SettingsScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.sheet),
+            .background(
+                if (destination == SettingsDestination.ADVANCED) {
+                    androidx.compose.ui.graphics.Color.Black
+                } else {
+                    palette.sheet
+                },
+            ),
     ) {
         when {
             editingFavorites -> FavoritesEditorScreen(
@@ -167,6 +181,37 @@ fun SettingsScreen(
             ) {
                 if (destination == SettingsDestination.HUB) {
                     HubHeader()
+                } else if (destination == SettingsDestination.ADVANCED) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(58.dp)
+                            .padding(horizontal = 14.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(SettingsCardColor)
+                                .clickable { destination = SettingsDestination.HUB },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.action_close),
+                                tint = palette.text,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.settings_advanced),
+                            color = palette.text,
+                            fontFamily = LocalLauncherFonts.current.clock,
+                            fontSize = 16.sp,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
                 } else {
                     SubHeader(
                         title = when (destination) {
@@ -509,19 +554,59 @@ fun SettingsScreen(
                         }
 
                         SettingsDestination.ADVANCED -> {
-                            item(key = "miku-wallpaper") {
-                                SettingSwitch(
-                                    title = stringResource(R.string.settings_miku_wallpaper),
-                                    checked = settings.useDefaultWallpaper,
-                                    onToggle = {
-                                        viewModel.updateSettings {
-                                            it.copy(useDefaultWallpaper = !it.useDefaultWallpaper)
+                            item(key = "adv-apply-miku") {
+                                AdvancedRow(
+                                    title = stringResource(R.string.settings_apply_miku),
+                                    subtitle = stringResource(R.string.settings_apply_miku_sub),
+                                    leading = { tint -> MountainGlyphIcon(tint) },
+                                    onClick = {
+                                        val applied = viewModel.applyMikuWallpaper()
+                                        Toast.makeText(
+                                            context,
+                                            if (applied) "Miku wallpaper applied" else "Could not apply the wallpaper",
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    },
+                                )
+                            }
+                            item(key = "adv-app-info") {
+                                AdvancedRow(
+                                    title = stringResource(R.string.settings_app_info_row),
+                                    subtitle = stringResource(
+                                        R.string.settings_version,
+                                        BuildConfig.VERSION_NAME,
+                                    ),
+                                    leading = { tint ->
+                                        Icon(
+                                            imageVector = Icons.Filled.Info,
+                                            contentDescription = null,
+                                            tint = tint,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    },
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(
+                                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                    android.net.Uri.parse("package:${context.packageName}"),
+                                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                            )
                                         }
                                     },
                                 )
                             }
-                            item(key = "default-launcher") {
-                                Button(
+                            item(key = "adv-default-launcher") {
+                                AdvancedRow(
+                                    title = stringResource(R.string.settings_change_default_launcher),
+                                    leading = { tint ->
+                                        Icon(
+                                            imageVector = Icons.Filled.Home,
+                                            contentDescription = null,
+                                            tint = tint,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    },
                                     onClick = {
                                         runCatching {
                                             context.startActivity(
@@ -532,22 +617,12 @@ fun SettingsScreen(
                                             Toast.makeText(context, "Home settings unavailable", Toast.LENGTH_SHORT).show()
                                         }
                                     },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = palette.accent,
-                                        contentColor = palette.sheet,
-                                    ),
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.padding(top = 10.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.settings_default_launcher),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
+                                )
                             }
-                            item(key = "change-wallpaper") {
-                                Button(
+                            item(key = "adv-change-wallpaper") {
+                                AdvancedRow(
+                                    title = stringResource(R.string.settings_change_system_wallpaper),
+                                    leading = { tint -> MountainGlyphIcon(tint) },
                                     onClick = {
                                         runCatching {
                                             context.startActivity(
@@ -558,36 +633,57 @@ fun SettingsScreen(
                                             Toast.makeText(context, "No wallpaper app found", Toast.LENGTH_SHORT).show()
                                         }
                                     },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = palette.accent,
-                                        contentColor = palette.sheet,
-                                    ),
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.padding(top = 12.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.settings_change_wallpaper),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
+                                )
                             }
-                            item(key = "last-error") {
-                                Button(
+                            item(key = "adv-restart") {
+                                AdvancedRow(
+                                    title = stringResource(R.string.settings_restart_launcher),
+                                    subtitle = stringResource(R.string.settings_restart_sub),
+                                    leading = { tint ->
+                                        Icon(
+                                            imageVector = Icons.Filled.Refresh,
+                                            contentDescription = null,
+                                            tint = tint,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    },
+                                    onClick = {
+                                        runCatching {
+                                            val intent = context.packageManager
+                                                .getLaunchIntentForPackage(context.packageName)
+                                                ?.apply {
+                                                    addFlags(
+                                                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                                                            Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                                                    )
+                                                }
+                                            intent?.let { context.startActivity(it) }
+                                            Runtime.getRuntime().exit(0)
+                                        }
+                                    },
+                                )
+                            }
+                            item(key = "adv-last-error") {
+                                AdvancedRow(
+                                    title = stringResource(R.string.settings_last_error),
+                                    leading = { tint ->
+                                        Box(
+                                            Modifier
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .border(1.5.dp, tint, CircleShape),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = "!",
+                                                color = tint,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+                                    },
                                     onClick = { showCrash = true },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = palette.accent,
-                                        contentColor = palette.sheet,
-                                    ),
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.padding(top = 12.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.settings_last_error),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
+                                )
                                 if (showCrash) {
                                     val crashText = remember {
                                         runCatching {
@@ -646,21 +742,63 @@ fun SettingsScreen(
                                     )
                                 }
                             }
-                            item(key = "about") {
-                                Column(modifier = Modifier.padding(top = 22.dp)) {
-                                    Text(
-                                        text = stringResource(R.string.settings_about),
-                                        color = palette.tertiary,
-                                        fontSize = 13.5.sp,
-                                        lineHeight = 19.sp,
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
-                                        color = palette.tertiary,
-                                        fontSize = 12.sp,
+                            item(key = "adv-licenses") {
+                                AdvancedRow(
+                                    title = stringResource(R.string.settings_open_source),
+                                    leading = { tint ->
+                                        Text(
+                                            text = "§",
+                                            color = tint,
+                                            fontSize = 17.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    },
+                                    onClick = { showLicenses = true },
+                                )
+                                if (showLicenses) {
+                                    AlertDialog(
+                                        onDismissRequest = { showLicenses = false },
+                                        containerColor = palette.sheet,
+                                        shape = RoundedCornerShape(6.dp),
+                                        title = {
+                                            Text(
+                                                text = stringResource(R.string.settings_open_source),
+                                                color = palette.text,
+                                            )
+                                        },
+                                        text = {
+                                            Column(
+                                                modifier = Modifier
+                                                    .heightIn(max = 320.dp)
+                                                    .verticalScroll(rememberScrollState()),
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.settings_licenses_body),
+                                                    color = palette.secondary,
+                                                    fontSize = 12.5.sp,
+                                                    lineHeight = 18.sp,
+                                                )
+                                            }
+                                        },
+                                        confirmButton = {
+                                            TextButton(onClick = { showLicenses = false }) {
+                                                Text(
+                                                    text = stringResource(R.string.action_close),
+                                                    color = palette.accent,
+                                                )
+                                            }
+                                        },
                                     )
                                 }
+                            }
+                            item(key = "adv-about") {
+                                Text(
+                                    text = stringResource(R.string.settings_about),
+                                    color = palette.tertiary,
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 18.sp,
+                                    modifier = Modifier.padding(top = 26.dp),
+                                )
                             }
                         }
 
@@ -858,3 +996,48 @@ private fun gestureLabel(action: GestureAction): String = stringResource(
         GestureAction.LOCK_SCREEN -> R.string.gesture_lock
     },
 )
+
+
+@Composable
+private fun AdvancedRow(
+    title: String,
+    subtitle: String? = null,
+    leading: @Composable (Color) -> Unit,
+    onClick: () -> Unit,
+) {
+    val palette = LocalLauncherPalette.current
+    val fonts = LocalLauncherFonts.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            leading(palette.text)
+        }
+        Spacer(Modifier.width(18.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = palette.text,
+                fontFamily = fonts.body,
+                fontSize = 15.5.sp,
+                lineHeight = 19.sp,
+                style = TextStyle(shadow = LocalLauncherShadow.current),
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    color = palette.tertiary,
+                    fontFamily = fonts.body,
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+    }
+}

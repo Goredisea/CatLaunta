@@ -182,6 +182,8 @@ class MediaRepository(context: Context) {
 
     fun expandNotifications(): Boolean = SystemBarActions.expandNotifications(appContext)
 
+    fun applyMikuWallpaper(): Boolean = SystemWallpaperActions.applyMikuWallpaper(appContext)
+
     fun lockScreen(): Boolean = SystemBarActions.lockScreen()
 
     fun togglePlayPause() {

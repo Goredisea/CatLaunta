@@ -2,17 +2,15 @@ package com.catlaunta.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,23 +34,37 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.catlaunta.ui.theme.LocalLauncherShadow
-import com.catlaunta.ui.theme.LocalLauncherFonts
 import com.catlaunta.model.AppCategory
 import com.catlaunta.model.SideRailMode
+import com.catlaunta.ui.theme.LocalLauncherFonts
 import com.catlaunta.ui.theme.LocalLauncherPalette
+import com.catlaunta.ui.theme.LocalLauncherShadow
 import kotlin.math.exp
 
-/** Top entry that scrolls back to the favorites. */
+/** Top entry that scrolls back to favorites (home). */
 const val RAIL_HOME = "★"
 
+/** Proportional scrub index over the full touch height (backup-v3 formula). */
+internal fun alphabetIndexAt(y: Float, height: Float, count: Int): Int {
+    if (count <= 1 || height <= 0f) return 0
+    return ((y.coerceIn(0f, height) / height) * count).toInt().coerceIn(0, count - 1)
+}
+
 /**
- * Niagara's wave alphabet. Letters sit on the right edge; while a finger is on
- * them they bend inward around the touch point and a round preview shows the
- * active section. The strip is wide enough to grab without hiding app labels.
+ * Floating-joystick drift: keep the previous drift within reach of the
+ * finger so scrubbing past either end keeps moving the selection.
+ */
+internal fun alphabetDriftAt(y: Float, height: Float, previous: Float, enabled: Boolean): Float =
+    if (!enabled || height <= 0f) 0f else previous.coerceIn(y - height, y)
+
+/**
+ * Dual side rail. WAVE is the Niagara-style alphabet scrubber adapted from
+ * the backup-v3 Grace implementation (full-height touch strip, drift,
+ * gaussian wave pull, pink bubble); CATEGORIES shows the six category
+ * glyphs. The touch surface stays alive while the rail is faded out by
+ * the caller (auto-hide), so touching the edge revives it instantly.
  */
 @Composable
 fun SideRail(
@@ -63,6 +75,7 @@ fun SideRail(
     onSelectLetter: (String) -> Unit,
     onSelectCategory: (AppCategory) -> Unit,
     modifier: Modifier = Modifier,
+    onScrubbingChanged: (Boolean) -> Unit = {},
     onScrubFinished: () -> Unit = {},
 ) {
     when (mode) {
@@ -71,6 +84,7 @@ fun SideRail(
             selectedLetter = selectedLetter,
             onSelect = onSelectLetter,
             modifier = modifier,
+            onScrubbingChanged = onScrubbingChanged,
             onScrubFinished = onScrubFinished,
         )
         SideRailMode.CATEGORIES -> CategoryRail(
@@ -88,6 +102,7 @@ private fun WaveRail(
     selectedLetter: String?,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onScrubbingChanged: (Boolean) -> Unit = {},
     onScrubFinished: () -> Unit = {},
 ) {
     val palette = LocalLauncherPalette.current
@@ -96,6 +111,7 @@ private fun WaveRail(
         listOf(RAIL_HOME) + letters.distinct().sortedWith(compareBy({ it == "#" }, { it }))
     }
     val currentOnSelect by rememberUpdatedState(onSelect)
+    val currentOnScrubbingChanged by rememberUpdatedState(onScrubbingChanged)
     val currentOnScrubFinished by rememberUpdatedState(onScrubFinished)
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -103,9 +119,10 @@ private fun WaveRail(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxHeight()
-            .width(46.dp),
+            .width(48.dp),
     ) {
-        val available: Dp = if (maxHeight.value.isFinite() && maxHeight > 1.dp) {
+        val touchHeightPx = with(density) { maxHeight.toPx() }
+        val available = if (maxHeight.value.isFinite() && maxHeight > 1.dp) {
             maxHeight - 12.dp
         } else {
             480.dp
@@ -117,29 +134,30 @@ private fun WaveRail(
         var active by remember { mutableStateOf(false) }
         var activeIndex by remember { mutableIntStateOf(0) }
         var fingerY by remember { mutableFloatStateOf(0f) }
+        var driftPx by remember { mutableFloatStateOf(0f) }
+        var inwardPx by remember { mutableFloatStateOf(0f) }
 
         val wave by animateFloatAsState(
             targetValue = if (active) 1f else 0f,
-            animationSpec = spring(dampingRatio = 0.86f, stiffness = 750f),
+            animationSpec = spring(dampingRatio = 0.86f, stiffness = 700f),
             label = "waveAlphabet",
         )
 
         val cellPx = with(density) { cell.toPx() }
         val railHeightPx = with(density) { railHeight.toPx() }
-        val pullPx = with(density) { 30.dp.toPx() }
-        val waveRadiusPx = with(density) { 64.dp.toPx() }
+        val topPx = with(density) { top.toPx() }
+        val waveRadiusPx = with(density) { 82.dp.toPx() }
+        val basePullPx = with(density) { 50.dp.toPx() }
+        val stripWidthPx = with(density) { 48.dp.toPx() }
+        val extraPullPx = (inwardPx * 0.35f).coerceIn(0f, basePullPx)
 
-        fun indexAt(y: Float): Int {
-            if (entries.size <= 1) return 0
-            return ((y.coerceIn(0f, railHeightPx - 0.01f) / cellPx).toInt())
-                .coerceIn(0, entries.lastIndex)
-        }
-
+        // Glyphs (visuals only; the touch strip below stays fixed).
         Column(
             modifier = Modifier
-                .align(Alignment.CenterEnd)
+                .align(Alignment.TopEnd)
                 .offset(y = top)
-                .width(30.dp),
+                .width(30.dp)
+                .graphicsLayer { translationY = driftPx },
         ) {
             entries.forEachIndexed { index, entry ->
                 val highlighted = if (active) {
@@ -147,7 +165,8 @@ private fun WaveRail(
                 } else {
                     entry == (selectedLetter ?: RAIL_HOME)
                 }
-                val distance = (index + 0.5f) * cellPx - fingerY
+                val glyphCenter = topPx + driftPx + (index + 0.5f) * cellPx
+                val distance = glyphCenter - (fingerY + driftPx)
                 val gaussian = if (active) {
                     exp(-(distance * distance) / (2f * waveRadiusPx * waveRadiusPx))
                 } else {
@@ -155,10 +174,9 @@ private fun WaveRail(
                 }
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(cell)
+                        .size(width = 30.dp, height = cell)
                         .graphicsLayer {
-                            translationX = -pullPx * gaussian * wave
+                            translationX = -(basePullPx + extraPullPx) * gaussian * wave
                             val scale = if (highlighted) 1.16f else 1f
                             scaleX = scale
                             scaleY = scale
@@ -185,17 +203,23 @@ private fun WaveRail(
         }
 
         if (active) {
-            val bubbleY = top + cell * activeIndex + cell / 2 - 19.dp
+            val bubbleCenter = (topPx + driftPx + (activeIndex + 0.5f) * cellPx)
+                .coerceIn(
+                    topPx + driftPx + cellPx / 2f,
+                    topPx + driftPx + railHeightPx - cellPx / 2f,
+                )
+            val bubbleYDp = with(density) { (bubbleCenter - 23.dp.toPx()).toDp() }
             Box(
                 modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .offset(x = (-38).dp, y = bubbleY)
-                    .size(38.dp)
+                    .align(Alignment.TopEnd)
+                    .offset(x = (-38).dp, y = bubbleYDp)
+                    .size(46.dp)
                     .graphicsLayer {
                         alpha = wave
-                        val scale = 0.86f + 0.14f * wave
+                        val scale = 0.85f + wave * 0.15f
                         scaleX = scale
                         scaleY = scale
+                        translationX = -(basePullPx + extraPullPx) * wave
                     }
                     .background(palette.pinkAccent, CircleShape),
                 contentAlignment = Alignment.Center,
@@ -211,52 +235,58 @@ private fun WaveRail(
             }
         }
 
+        // Full-height touch strip: scrubbing anywhere along the right edge
+        // drives the selection proportionally, independent of glyph layout.
         Box(
             modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .offset(y = top)
-                .width(44.dp)
-                .height(railHeight)
+                .align(Alignment.TopEnd)
+                .fillMaxHeight()
+                .width(48.dp)
                 .systemGestureExclusion()
-                .pointerInput(entries, cellPx, railHeightPx) {
+                .pointerInput(entries, touchHeightPx) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var lastIndex = -1
+                        var driftState = driftPx
                         active = true
-
-                        fun selectAt(y: Float) {
-                            fingerY = y.coerceIn(0f, railHeightPx)
-                            val index = indexAt(fingerY)
-                            if (index != lastIndex) {
-                                lastIndex = index
-                                activeIndex = index
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                currentOnSelect(entries[index])
-                            }
-                        }
-
-                        selectAt(down.position.y)
-                        down.consume()
-
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
+                        currentOnScrubbingChanged(true)
+                        try {
+                            var change = down
+                            while (true) {
+                                if (!change.pressed) {
+                                    change.consume()
+                                    break
+                                }
+                                val rawY = change.position.y
+                                driftState = alphabetDriftAt(rawY, touchHeightPx, driftState, enabled = true)
+                                driftPx = driftState
+                                val effectiveY = (rawY - driftState).coerceIn(0f, touchHeightPx)
+                                fingerY = effectiveY
+                                inwardPx = (stripWidthPx - change.position.x).coerceAtLeast(0f)
+                                val index = alphabetIndexAt(effectiveY, touchHeightPx, entries.size)
+                                if (index != lastIndex) {
+                                    lastIndex = index
+                                    activeIndex = index
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentOnSelect(entries[index])
+                                }
                                 change.consume()
-                                break
+                                val next = awaitPointerEvent().changes
+                                    .firstOrNull { it.id == down.id } ?: break
+                                change = next
                             }
-                            selectAt(change.position.y)
-                            change.consume()
+                        } finally {
+                            active = false
+                            driftPx = 0f
+                            inwardPx = 0f
+                            currentOnScrubbingChanged(false)
+                            currentOnScrubFinished()
                         }
-
-                        active = false
-                        currentOnScrubFinished()
                     }
                 },
         )
     }
 }
-
 
 /**
  * Category rail: home star plus the six category glyphs. Tapping one jumps

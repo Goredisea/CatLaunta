@@ -1,6 +1,17 @@
 package com.catlaunta.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,10 +23,12 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -27,10 +40,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Velocity
@@ -41,11 +56,10 @@ import com.catlaunta.model.AppCategory
 import com.catlaunta.model.AppCategoryMapper
 import com.catlaunta.model.AppFolder
 import com.catlaunta.model.AppInfo
-import com.catlaunta.model.LauncherSettings
 import com.catlaunta.model.GestureAction
+import com.catlaunta.model.LauncherSettings
 import com.catlaunta.model.MediaState
 import com.catlaunta.model.SideRailMode
-import com.catlaunta.ui.components.AllAppsHeader
 import com.catlaunta.ui.components.AppRow
 import com.catlaunta.ui.components.FolderRow
 import com.catlaunta.ui.components.MediaPlayerBlock
@@ -55,6 +69,7 @@ import com.catlaunta.ui.components.RAIL_HOME
 import com.catlaunta.ui.components.SideRail
 import com.catlaunta.ui.theme.LocalLauncherPalette
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private sealed interface HomeRow {
@@ -63,12 +78,19 @@ private sealed interface HomeRow {
     data class Section(val sectionKey: String, val category: AppCategory? = null) : HomeRow
     data class App(val app: AppInfo) : HomeRow
     data object FavoritesHint : HomeRow
-    data object AllAppsHeader : HomeRow
+}
+
+/** Rows of the alphabetical/category drawer (separate from the home list). */
+private sealed interface DrawerRow {
+    data class Section(val sectionKey: String, val category: AppCategory?) : DrawerRow
+    data class App(val app: AppInfo) : DrawerRow
 }
 
 /**
- * The single Niagara-style home list: clock, favorites, then every app grouped
- * by first letter. The wave alphabet on the right jumps between sections.
+ * The home screen in two pages, like Niagara/Grace: the home page shows only
+ * clock, media player and pinned favorites/folders; the drawer page shows
+ * the complete catalog grouped by letter (or category). One persistent side
+ * rail serves both, fading out on the home page when idle.
  */
 @Composable
 fun HomeScreen(
@@ -79,6 +101,8 @@ fun HomeScreen(
     settings: LauncherSettings,
     mediaState: MediaState?,
     notificationPreviews: Map<String, String>,
+    drawerOpen: Boolean,
+    onDrawerOpenChange: (Boolean) -> Unit,
     isLoading: Boolean,
     onLaunch: (AppInfo) -> Unit,
     onLongPress: (AppInfo) -> Unit,
@@ -86,6 +110,7 @@ fun HomeScreen(
     onOpenFolder: (AppFolder) -> Unit,
     onOpenSearch: () -> Unit,
     onLongPressClock: () -> Unit,
+    onDoubleTapClock: () -> Unit = {},
     onMediaPlayPause: () -> Unit,
     onMediaSkipPrevious: () -> Unit,
     onMediaSkipNext: () -> Unit,
@@ -95,9 +120,12 @@ fun HomeScreen(
     onLockScreen: () -> Unit,
 ) {
     val palette = LocalLauncherPalette.current
-    val listState = rememberLazyListState()
+    val homeListState = rememberLazyListState()
+    val drawerListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var scrollJob by remember { mutableStateOf<Job?>(null) }
+    var scrubbing by remember { mutableStateOf(false) }
+    var railWarm by remember { mutableStateOf(true) }
 
     val executeGestureState = rememberUpdatedState { action: GestureAction ->
         when (action) {
@@ -109,12 +137,29 @@ fun HomeScreen(
     }
     val swipeDownConfig = rememberUpdatedState(settings.swipeDownAction)
     val swipeUpConfig = rememberUpdatedState(settings.swipeUpAction)
+    val drawerOpenState = rememberUpdatedState(drawerOpen)
+
+    // The rail fades after 1.5s idle on Home (or always when Hide Alphabet
+    // is on), but reappears instantly while scrubbing or in the drawer. Its
+    // touch strip stays alive while faded, so touching the edge revives it.
+    LaunchedEffect(scrubbing, drawerOpen) {
+        if (scrubbing || drawerOpen) {
+            railWarm = true
+        } else {
+            delay(1500)
+            railWarm = false
+        }
+    }
+    val railAlpha by animateFloatAsState(
+        targetValue = if (scrubbing || drawerOpen || (!settings.hideAlphabet && railWarm)) 1f else 0f,
+        animationSpec = tween(if (scrubbing || drawerOpen) 90 else 220),
+        label = "railVisibility",
+    )
 
     val folderById = remember(folders) { folders.associateBy { it.id } }
     val installedPackages = remember(apps) { apps.map { it.packageName }.toSet() }
 
-    val byCategory = settings.sideRailMode == SideRailMode.CATEGORIES
-    val rows = remember(apps, favoriteApps, folders, byCategory, categoryOverrides) {
+    val homeRows = remember(favoriteApps, folders) {
         buildList {
             if (favoriteApps.isEmpty() && folders.isEmpty()) {
                 add(HomeRow.FavoritesHint)
@@ -122,40 +167,44 @@ fun HomeScreen(
                 favoriteApps.forEach { add(HomeRow.Favorite(it)) }
                 folders.forEach { add(HomeRow.Folder(it.id)) }
             }
-            add(HomeRow.AllAppsHeader)
+        }
+    }
+
+    val byCategory = settings.sideRailMode == SideRailMode.CATEGORIES
+    val drawerRows = remember(apps, byCategory, categoryOverrides) {
+        buildList {
             if (byCategory) {
                 AppCategory.entries.forEach { category ->
                     val inCategory = apps.filter { app ->
                         AppCategoryMapper.resolve(app.category, categoryOverrides[app.packageName]) == category
                     }
                     if (inCategory.isNotEmpty()) {
-                        add(HomeRow.Section("cat:${category.name}", category))
-                        inCategory.forEach { add(HomeRow.App(it)) }
+                        add(DrawerRow.Section("cat:${category.name}", category))
+                        inCategory.forEach { add(DrawerRow.App(it)) }
                     }
                 }
             } else {
                 var lastSection: String? = null
                 apps.forEach { app ->
                     if (app.section != lastSection) {
-                        add(HomeRow.Section(app.section))
+                        add(DrawerRow.Section(app.section, null))
                         lastSection = app.section
                     }
-                    add(HomeRow.App(app))
+                    add(DrawerRow.App(app))
                 }
             }
         }
     }
 
-    val letters = remember(rows) {
-        rows.filterIsInstance<HomeRow.Section>()
+    val letters = remember(drawerRows) {
+        drawerRows.filterIsInstance<DrawerRow.Section>()
             .filter { it.category == null }
             .map { it.sectionKey }
     }
-
-    val sectionStarts = remember(rows) {
+    val drawerSectionStarts = remember(drawerRows) {
         buildMap {
-            rows.forEachIndexed { index, row ->
-                if (row is HomeRow.Section) put(row.sectionKey, index)
+            drawerRows.forEachIndexed { index, row ->
+                if (row is DrawerRow.Section) put(row.sectionKey, index)
             }
         }
     }
@@ -166,28 +215,24 @@ fun HomeScreen(
     val sectionTopOffset = with(density) { (statusTop + 8.dp).roundToPx() }
     val sectionHighlightThreshold = with(density) { 132.dp.roundToPx() }
 
-    val selectedSectionKey by remember(rows, listState, sectionHighlightThreshold) {
+    val selectedSectionKey by remember(drawerRows, drawerListState, sectionHighlightThreshold) {
         derivedStateOf {
-            val visible = listState.layoutInfo.visibleItemsInfo
+            val visible = drawerListState.layoutInfo.visibleItemsInfo
             var found: String? = null
-
-            // A section becomes current as soon as it reaches the upper part of
-            // the list, which keeps the rail in sync right after a jump.
             for (item in visible) {
-                val row = rows.getOrNull(item.index - 1)
-                if (row is HomeRow.Section && item.offset <= sectionHighlightThreshold) {
+                val row = drawerRows.getOrNull(item.index)
+                if (row is DrawerRow.Section && item.offset <= sectionHighlightThreshold) {
                     found = row.sectionKey
                     break
                 }
             }
-
             if (found == null) {
                 val first = visible.firstOrNull()
                 if (first != null) {
-                    var index = (first.index - 1).coerceAtMost(rows.lastIndex)
+                    var index = first.index.coerceAtMost(drawerRows.lastIndex)
                     while (index >= 0) {
-                        val row = rows.getOrNull(index)
-                        if (row is HomeRow.Section) {
+                        val row = drawerRows.getOrNull(index)
+                        if (row is DrawerRow.Section) {
                             found = row.sectionKey
                             break
                         }
@@ -199,231 +244,132 @@ fun HomeScreen(
         }
     }
 
-    fun jumpTo(sectionKey: String) {
-        val target: Int
-        val offset: Int
+    fun jumpToDrawer(sectionKey: String) {
         if (sectionKey == RAIL_HOME) {
-            target = 0
-            offset = 0
-        } else {
-            target = sectionStarts[sectionKey]?.plus(1) ?: 0
-            // Leave the section heading below the status bar instead of under it.
-            offset = -sectionTopOffset
+            onDrawerOpenChange(false)
+            return
         }
+        if (!drawerOpenState.value) onDrawerOpenChange(true)
+        val target = drawerSectionStarts[sectionKey] ?: return
         scrollJob?.cancel()
         scrollJob = scope.launch {
-            listState.scrollToItem(target, scrollOffset = offset)
+            delay(30)
+            drawerListState.scrollToItem(target, scrollOffset = -sectionTopOffset)
+        }
+    }
+
+    val pullThreshold = with(density) { 96.dp.toPx() }
+    var pulled by remember { mutableFloatStateOf(0f) }
+    var downTriggered by remember { mutableStateOf(false) }
+    var upPulled by remember { mutableFloatStateOf(0f) }
+    var upTriggered by remember { mutableStateOf(false) }
+
+    val pullGestures = remember(homeListState, pullThreshold) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                // Swipe down at the very top (overscroll) -> configured action.
+                if (source == NestedScrollSource.Drag && available.y > 0f &&
+                    homeListState.firstVisibleItemIndex == 0 &&
+                    homeListState.firstVisibleItemScrollOffset == 0
+                ) {
+                    pulled += available.y
+                    if (pulled > pullThreshold && !downTriggered) {
+                        downTriggered = true
+                        pulled = 0f
+                        executeGestureState.value(swipeDownConfig.value)
+                        scope.launch {
+                            delay(600)
+                            downTriggered = false
+                        }
+                    }
+                }
+                // Swipe up overscroll at the very bottom -> configured action.
+                if (source == NestedScrollSource.Drag && available.y < 0f &&
+                    !homeListState.canScrollForward
+                ) {
+                    upPulled += -available.y
+                    if (upPulled > pullThreshold && !upTriggered) {
+                        upTriggered = true
+                        upPulled = 0f
+                        executeGestureState.value(swipeUpConfig.value)
+                        scope.launch {
+                            delay(600)
+                            upTriggered = false
+                        }
+                    }
+                } else if (available.y > 0f) {
+                    upPulled = 0f
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(
+                consumed: Velocity,
+                available: Velocity,
+            ): Velocity {
+                pulled = 0f
+                upPulled = 0f
+                return Velocity.Zero
+            }
         }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        val pullThreshold = with(density) { 96.dp.toPx() }
-        val openSearchState = rememberUpdatedState(onOpenSearch)
-        var pulled by remember { mutableFloatStateOf(0f) }
-        var searchTriggered by remember { mutableStateOf(false) }
-        var upPulled by remember { mutableFloatStateOf(0f) }
-        var upTriggered by remember { mutableStateOf(false) }
-
-        val pullToSearch = remember(listState) {
-            object : NestedScrollConnection {
-                override fun onPostScroll(
-                    consumed: Offset,
-                    available: Offset,
-                    source: NestedScrollSource,
-                ): Offset {
-                    if (source == NestedScrollSource.Drag && available.y > 0f &&
-                        listState.firstVisibleItemIndex == 0 &&
-                        listState.firstVisibleItemScrollOffset == 0
-                    ) {
-                        pulled += available.y
-                        if (pulled > pullThreshold && !searchTriggered) {
-                            searchTriggered = true
-                            pulled = 0f
-                            executeGestureState.value(swipeDownConfig.value)
-                            scope.launch {
-                                kotlinx.coroutines.delay(600)
-                                searchTriggered = false
-                            }
-                        }
-                    }
-                    // Swipe-up overscroll at the very bottom of the list runs
-                    // the configured swipe-up action (default: quick search),
-                    // without ever blocking normal scrolling.
-                    if (source == NestedScrollSource.Drag && available.y < 0f &&
-                        !listState.canScrollForward
-                    ) {
-                        upPulled += -available.y
-                        if (upPulled > pullThreshold && !upTriggered) {
-                            upTriggered = true
-                            upPulled = 0f
-                            executeGestureState.value(swipeUpConfig.value)
-                            scope.launch {
-                                kotlinx.coroutines.delay(600)
-                                upTriggered = false
-                            }
-                        }
-                    } else if (available.y > 0f) {
-                        upPulled = 0f
-                    }
-                    return Offset.Zero
-                }
-
-                override suspend fun onPostFling(
-                    consumed: Velocity,
-                    available: Velocity,
-                ): Velocity {
-                    pulled = 0f
-                    searchTriggered = false
-                    return Velocity.Zero
-                }
-            }
-        }
-
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(pullToSearch),
-            contentPadding = PaddingValues(
-                start = 28.dp,
-                end = 52.dp,
-                top = statusTop + 8.dp,
-                bottom = navBottom + 28.dp,
-            ),
-            verticalArrangement = Arrangement.Top,
-        ) {
-            item(key = "clock") {
-                // The player rides inside the clock item so the section-index
-                // math for the alphabet rail (item.index - 1) stays valid.
-                val mediaVisible = mediaState != null && settings.showMediaWidget
-                Column(
-                    modifier = Modifier.pointerInput(Unit) {
-                        var total = 0f
-                        var fired = false
-                        val thresholdPx = 80.dp.toPx()
-                        detectVerticalDragGestures(
-                            onDragStart = { total = 0f; fired = false },
-                            onVerticalDrag = { change, amount ->
-                                total += amount
-                                if (total < -thresholdPx && !fired) {
-                                    fired = true
-                                    change.consume()
-                                    executeGestureState.value(swipeUpConfig.value)
-                                }
-                            },
-                            onDragEnd = { total = 0f },
-                            onDragCancel = { total = 0f },
-                        )
-                    },
-                ) {
-                    ClockHeader(
-                        settings = settings,
-                        onSearch = onOpenSearch,
-                        onLongPress = onLongPressClock,
-                        onDoubleTap = { executeGestureState.value(settings.doubleTapAction) },
-                        modifier = Modifier.padding(
-                            bottom = if (mediaVisible) 24.dp else 36.dp,
-                        ),
-                    )
-                    if (mediaVisible) {
-                        MediaPlayerBlock(
-                            state = mediaState,
-                            onPlayPause = onMediaPlayPause,
-                            onSkipPrevious = onMediaSkipPrevious,
-                            onSkipNext = onMediaSkipNext,
-                            onCycleMode = onMediaCycleMode,
-                            onOpenPlayer = onMediaOpenPlayer,
-                            // 28 (list margin) + 58 = 86dp: aligned with app labels.
-                            modifier = Modifier.padding(start = 58.dp, bottom = 28.dp),
-                        )
-                    }
-                }
-            }
-
-            items(
-                count = rows.size,
-                key = { index ->
-                    when (val row = rows[index]) {
-                        is HomeRow.Favorite -> "favorite:${row.app.key}"
-                        is HomeRow.Folder -> "folder:${row.folderId}"
-                        is HomeRow.Section -> "section:${row.sectionKey}"
-                        is HomeRow.App -> "app:${row.app.key}"
-                        HomeRow.FavoritesHint -> "favorites-hint"
-                        HomeRow.AllAppsHeader -> "all-apps"
-                    }
-                },
-            ) { index ->
-                when (val row = rows[index]) {
-                    is HomeRow.Favorite -> AppRow(
-                        app = row.app,
-                        onClick = { onLaunch(row.app) },
-                        onLongClick = { onLongPress(row.app) },
-                        iconSize = (40f * settings.uiScale).dp,
-                        labelSize = 18.sp,
-                        notificationPreview = notificationPreviews[row.app.packageName],
-                        swipeEnabled = true,
-                        onSwipeOpen = { onSwipeApp(row.app) },
-                        modifier = Modifier.padding(vertical = 6.dp),
-                    )
-
-                    is HomeRow.Folder -> {
-                        val folder = folderById[row.folderId]
-                        if (folder != null) {
-                            val count = folder.packageNames.count { it in installedPackages }
-                            FolderRow(
-                                folder = folder,
-                                appCount = count,
-                                onClick = { onOpenFolder(folder) },
-                                onLongClick = { onOpenFolder(folder) },
-                                iconSize = (40f * settings.uiScale).dp,
-                                labelSize = 18.sp,
-                                swipeEnabled = true,
-                                onSwipeOpen = { onOpenFolder(folder) },
-                                modifier = Modifier.padding(vertical = 1.dp),
-                            )
-                        }
-                    }
-
-                    is HomeRow.App -> AppRow(
-                        app = row.app,
-                        onClick = { onLaunch(row.app) },
-                        onLongClick = { onLongPress(row.app) },
-                        iconSize = (40f * settings.uiScale).dp,
-                        labelSize = 18.sp,
-                    )
-
-                    is HomeRow.Section -> LetterHeader(
-                        letter = row.category?.let { categoryLabel(it) } ?: row.sectionKey,
-                    )
-
-                    HomeRow.AllAppsHeader -> AllAppsHeader(
-                        text = stringResource(R.string.all_apps),
-                    )
-
-                    HomeRow.FavoritesHint -> FavoritesHint(
-                        text = stringResource(R.string.favorites_empty),
-                    )
-                }
-            }
-
-            if (isLoading && apps.isEmpty()) {
-                item(key = "loading") {
-                    Text(
-                        text = stringResource(R.string.loading_apps),
-                        color = palette.tertiary,
-                        fontSize = 15.sp,
-                        modifier = Modifier.padding(top = 18.dp),
-                    )
-                }
-            } else if (apps.isEmpty()) {
-                item(key = "no-apps") {
-                    Text(
-                        text = stringResource(R.string.no_apps),
-                        color = palette.tertiary,
-                        fontSize = 15.sp,
-                        modifier = Modifier.padding(top = 18.dp),
-                    )
-                }
+        AnimatedContent(
+            targetState = drawerOpen,
+            transitionSpec = {
+                (slideInHorizontally(animationSpec = spring()) { it } + fadeIn()) togetherWith
+                    (slideOutHorizontally(animationSpec = spring()) { -it / 3 } + fadeOut())
+            },
+            label = "homeDrawer",
+            modifier = Modifier.fillMaxSize(),
+        ) { open ->
+            if (open) {
+                DrawerPage(
+                    rows = drawerRows,
+                    listState = drawerListState,
+                    userScrollEnabled = !scrubbing,
+                    statusTop = statusTop,
+                    navBottom = navBottom,
+                    settings = settings,
+                    notificationPreviews = notificationPreviews,
+                    onLaunch = onLaunch,
+                    onLongPress = onLongPress,
+                    onCloseDrawer = { onDrawerOpenChange(false) },
+                )
+            } else {
+                HomePage(
+                    listState = homeListState,
+                    rows = homeRows,
+                    folderById = folderById,
+                    installedPackages = installedPackages,
+                    settings = settings,
+                    mediaState = mediaState,
+                    notificationPreviews = notificationPreviews,
+                    statusTop = statusTop,
+                    navBottom = navBottom,
+                    isLoading = isLoading,
+                    appsEmpty = apps.isEmpty(),
+                    onLaunch = onLaunch,
+                    onLongPress = onLongPress,
+                    onSwipeApp = onSwipeApp,
+                    onOpenFolder = onOpenFolder,
+                    onOpenSearch = onOpenSearch,
+                    onLongPressClock = onLongPressClock,
+                    onDoubleTapClock = { executeGestureState.value(settings.doubleTapAction) },
+                    onMediaPlayPause = onMediaPlayPause,
+                    onMediaSkipPrevious = onMediaSkipPrevious,
+                    onMediaSkipNext = onMediaSkipNext,
+                    onMediaCycleMode = onMediaCycleMode,
+                    onMediaOpenPlayer = onMediaOpenPlayer,
+                    pullGestures = pullGestures,
+                    onSwipeUpHeader = { executeGestureState.value(swipeUpConfig.value) },
+                    onOpenDrawer = { onDrawerOpenChange(true) },
+                )
             }
         }
 
@@ -439,10 +385,18 @@ fun HomeScreen(
                 null
             },
             selectedCategory = selectedCategory,
-            onSelectLetter = ::jumpTo,
-            onSelectCategory = { jumpTo("cat:${it.name}") },
+            onSelectLetter = { key ->
+                railWarm = true
+                jumpToDrawer(key)
+            },
+            onSelectCategory = { category ->
+                railWarm = true
+                jumpToDrawer("cat:${category.name}")
+            },
+            onScrubbingChanged = { scrubbing = it },
             modifier = Modifier
                 .align(Alignment.CenterEnd)
+                .graphicsLayer { alpha = railAlpha }
                 .padding(
                     top = statusTop + 28.dp,
                     end = 4.dp,
@@ -452,6 +406,275 @@ fun HomeScreen(
     }
 }
 
+@Composable
+private fun HomePage(
+    listState: LazyListState,
+    rows: List<HomeRow>,
+    folderById: Map<String, AppFolder>,
+    installedPackages: Set<String>,
+    settings: LauncherSettings,
+    mediaState: MediaState?,
+    notificationPreviews: Map<String, String>,
+    statusTop: androidx.compose.ui.unit.Dp,
+    navBottom: androidx.compose.ui.unit.Dp,
+    isLoading: Boolean,
+    appsEmpty: Boolean,
+    onLaunch: (AppInfo) -> Unit,
+    onLongPress: (AppInfo) -> Unit,
+    onSwipeApp: (AppInfo) -> Unit,
+    onOpenFolder: (AppFolder) -> Unit,
+    onOpenSearch: () -> Unit,
+    onLongPressClock: () -> Unit,
+    onDoubleTapClock: () -> Unit = {},
+    onMediaPlayPause: () -> Unit,
+    onMediaSkipPrevious: () -> Unit,
+    onMediaSkipNext: () -> Unit,
+    onMediaCycleMode: () -> Unit,
+    onMediaOpenPlayer: () -> Unit,
+    pullGestures: NestedScrollConnection,
+    onSwipeUpHeader: () -> Unit,
+    onOpenDrawer: () -> Unit,
+) {
+    val density = LocalDensity.current
+    val swipeLeftThreshold = with(density) { 56.dp.toPx() }
+    val swipeUpHeaderThreshold = with(density) { 80.dp.toPx() }
+    val swipeUpState = rememberUpdatedState(onSwipeUpHeader)
+    val openDrawerState = rememberUpdatedState(onOpenDrawer)
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                var totalX = 0f
+                var fired = false
+                detectHorizontalDragGestures(
+                    onDragStart = { totalX = 0f; fired = false },
+                    onHorizontalDrag = { change, amount ->
+                        totalX += amount
+                        if (totalX < -swipeLeftThreshold && !fired) {
+                            fired = true
+                            change.consume()
+                            openDrawerState.value()
+                        }
+                    },
+                    onDragEnd = { totalX = 0f },
+                    onDragCancel = { totalX = 0f },
+                )
+            }
+            .nestedScroll(pullGestures),
+        contentPadding = PaddingValues(
+            start = 28.dp,
+            end = 52.dp,
+            top = statusTop + 8.dp,
+            bottom = navBottom + 28.dp,
+        ),
+        verticalArrangement = Arrangement.Top,
+    ) {
+        item(key = "clock") {
+            val mediaVisible = mediaState != null && settings.showMediaWidget
+            Box(
+                modifier = Modifier.pointerInput(Unit) {
+                    var totalY = 0f
+                    var fired = false
+                    detectVerticalDragGestures(
+                        onDragStart = { totalY = 0f; fired = false },
+                        onVerticalDrag = { change, amount ->
+                            totalY += amount
+                            if (totalY < -swipeUpHeaderThreshold && !fired) {
+                                fired = true
+                                change.consume()
+                                swipeUpState.value()
+                            }
+                        },
+                        onDragEnd = { totalY = 0f },
+                        onDragCancel = { totalY = 0f },
+                    )
+                },
+            ) {
+                Column {
+                    ClockHeader(
+                        settings = settings,
+                        onSearch = onOpenSearch,
+                        onLongPress = onLongPressClock,
+                        onDoubleTap = onDoubleTapClock,
+                        modifier = Modifier.padding(
+                            bottom = if (mediaVisible) 24.dp else 36.dp,
+                        ),
+                    )
+                    if (mediaVisible) {
+                        MediaPlayerBlock(
+                            state = mediaState,
+                            onPlayPause = onMediaPlayPause,
+                            onSkipPrevious = onMediaSkipPrevious,
+                            onSkipNext = onMediaSkipNext,
+                            onCycleMode = onMediaCycleMode,
+                            onOpenPlayer = onMediaOpenPlayer,
+                            modifier = Modifier.padding(start = 58.dp, bottom = 28.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        items(
+            count = rows.size,
+            key = { index ->
+                when (val row = rows[index]) {
+                    is HomeRow.Favorite -> "favorite:${row.app.key}"
+                    is HomeRow.Folder -> "folder:${row.folderId}"
+                    is HomeRow.Section -> "section:${row.sectionKey}"
+                    is HomeRow.App -> "app:${row.app.key}"
+                    HomeRow.FavoritesHint -> "favorites-hint"
+                }
+            },
+        ) { index ->
+            when (val row = rows[index]) {
+                is HomeRow.Favorite -> AppRow(
+                    app = row.app,
+                    onClick = { onLaunch(row.app) },
+                    onLongClick = { onLongPress(row.app) },
+                    iconSize = (40f * settings.uiScale).dp,
+                    labelSize = 18.sp,
+                    notificationPreview = notificationPreviews[row.app.packageName],
+                    hideLabel = settings.hideFavoriteNames,
+                    swipeEnabled = true,
+                    onSwipeOpen = { onSwipeApp(row.app) },
+                    modifier = Modifier.padding(vertical = 6.dp),
+                )
+
+                is HomeRow.Folder -> {
+                    val folder = folderById[row.folderId]
+                    if (folder != null) {
+                        val count = folder.packageNames.count { it in installedPackages }
+                        FolderRow(
+                            folder = folder,
+                            appCount = count,
+                            onClick = { onOpenFolder(folder) },
+                            onLongClick = { onOpenFolder(folder) },
+                            iconSize = (40f * settings.uiScale).dp,
+                            labelSize = 18.sp,
+                            hideLabel = settings.hideFavoriteNames,
+                            swipeEnabled = true,
+                            onSwipeOpen = { onOpenFolder(folder) },
+                            modifier = Modifier.padding(vertical = 1.dp),
+                        )
+                    }
+                }
+
+                is HomeRow.Section -> LetterHeader(
+                    letter = row.category?.let { categoryLabel(it) } ?: row.sectionKey,
+                )
+
+                is HomeRow.App -> AppRow(
+                    app = row.app,
+                    onClick = { onLaunch(row.app) },
+                    onLongClick = { onLongPress(row.app) },
+                    iconSize = (40f * settings.uiScale).dp,
+                    labelSize = 18.sp,
+                )
+
+                HomeRow.FavoritesHint -> FavoritesHint(
+                    text = stringResource(R.string.favorites_empty),
+                )
+            }
+        }
+
+        if (isLoading && appsEmpty) {
+            item(key = "loading") {
+                Text(
+                    text = stringResource(R.string.loading_apps),
+                    color = LocalLauncherPalette.current.tertiary,
+                    fontSize = 15.sp,
+                    modifier = Modifier.padding(top = 18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerPage(
+    rows: List<DrawerRow>,
+    listState: LazyListState,
+    userScrollEnabled: Boolean,
+    statusTop: androidx.compose.ui.unit.Dp,
+    navBottom: androidx.compose.ui.unit.Dp,
+    settings: LauncherSettings,
+    notificationPreviews: Map<String, String>,
+    onLaunch: (AppInfo) -> Unit,
+    onLongPress: (AppInfo) -> Unit,
+    onCloseDrawer: () -> Unit,
+) {
+    val density = LocalDensity.current
+    val swipeRightThreshold = with(density) { 56.dp.toPx() }
+    val closeState = rememberUpdatedState(onCloseDrawer)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            userScrollEnabled = userScrollEnabled,
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    var totalX = 0f
+                    var fired = false
+                    detectHorizontalDragGestures(
+                        onDragStart = { totalX = 0f; fired = false },
+                        onHorizontalDrag = { change, amount ->
+                            totalX += amount
+                            if (totalX > swipeRightThreshold && !fired) {
+                                fired = true
+                                change.consume()
+                                closeState.value()
+                            }
+                        },
+                        onDragEnd = { totalX = 0f },
+                        onDragCancel = { totalX = 0f },
+                    )
+                },
+            contentPadding = PaddingValues(
+                start = 28.dp,
+                end = 52.dp,
+                top = statusTop + 8.dp,
+                bottom = navBottom + 28.dp,
+            ),
+            verticalArrangement = Arrangement.Top,
+        ) {
+            items(
+                count = rows.size,
+                key = { index ->
+                    when (val row = rows[index]) {
+                        is DrawerRow.Section -> "section:${row.sectionKey}"
+                        is DrawerRow.App -> "app:${row.app.key}"
+                    }
+                },
+            ) { index ->
+                when (val row = rows[index]) {
+                    is DrawerRow.Section -> LetterHeader(
+                        letter = row.category?.let { categoryLabel(it) } ?: row.sectionKey,
+                    )
+
+                    is DrawerRow.App -> AppRow(
+                        app = row.app,
+                        onClick = { onLaunch(row.app) },
+                        onLongClick = { onLongPress(row.app) },
+                        iconSize = (40f * settings.uiScale).dp,
+                        labelSize = 18.sp,
+                        notificationPreview = notificationPreviews[row.app.packageName],
+                    )
+                }
+            }
+        }
+        if (settings.drawerDim) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.22f)),
+            )
+        }
+    }
+}
 
 @Composable
 private fun categoryLabel(category: AppCategory): String = stringResource(

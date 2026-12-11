@@ -96,6 +96,14 @@ class AppRepository(context: Context) {
 
     suspend fun loadIconPacks(): List<IconPackInfo> = iconPacks.loadInstalledPacks()
 
+    /** Whether the selected pack has any icon for [app] (coverage checks). */
+    suspend fun hasPackIcon(app: AppInfo, packPackage: String?): Boolean {
+        if (packPackage.isNullOrBlank()) return false
+        val component = ComponentName(app.packageName, app.activityName)
+        return runCatching { iconPacks.drawableFor(packPackage, component) != null }
+            .getOrDefault(false)
+    }
+
     fun invalidateIcon(packageName: String) {
         iconCache.invalidate(packageName)
         iconPacks.invalidate(packageName)

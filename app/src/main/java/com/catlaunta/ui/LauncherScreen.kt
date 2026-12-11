@@ -84,6 +84,7 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     var menuOpen by remember { mutableStateOf(false) }
     var favoritesEditorOpen by remember { mutableStateOf(false) }
     var themeEditorOpen by remember { mutableStateOf(false) }
+    var drawerOpen by remember { mutableStateOf(false) }
     var themeEditorTab by remember { mutableStateOf(EditorTab.CLOCK) }
     var popupTarget by remember { mutableStateOf<PopupTarget?>(null) }
     var popupShortcuts by remember { mutableStateOf<List<ShortcutUi>>(emptyList()) }
@@ -94,6 +95,7 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
             menuOpen = false
             favoritesEditorOpen = false
             themeEditorOpen = false
+            drawerOpen = false
             popupTarget = null
         }
     }
@@ -138,9 +140,10 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
         context.startActivity(Intent(context, SettingsActivity::class.java))
     }
 
-    BackHandler(enabled = searchOpen || favoritesEditorOpen || themeEditorOpen || popupTarget != null) {
+    BackHandler(enabled = searchOpen || favoritesEditorOpen || themeEditorOpen || popupTarget != null || drawerOpen) {
         when {
             popupTarget != null -> popupTarget = null
+            drawerOpen -> drawerOpen = false
             themeEditorOpen -> themeEditorOpen = false
             searchOpen -> searchOpen = false
             favoritesEditorOpen -> favoritesEditorOpen = false
@@ -173,6 +176,8 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
                 settings = settings,
                 mediaState = mediaState,
                 notificationPreviews = notificationPreviews,
+                drawerOpen = drawerOpen,
+                onDrawerOpenChange = { drawerOpen = it },
                 isLoading = isLoading,
                 onLaunch = ::launchApp,
                 onLongPress = { app -> popupTarget = PopupTarget.App(app.packageName) },
@@ -320,17 +325,7 @@ private fun ScrimBackground(settings: LauncherSettings) {
     val top = (0.12f + dim * 0.58f).coerceAtMost(0.86f)
     val bottom = (0.04f + dim * 0.22f).coerceAtMost(0.4f)
 
-    if (settings.useDefaultWallpaper) {
-        Image(
-            painter = painterResource(R.drawable.default_miku_wallpaper),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-        Box(Modifier.fillMaxSize().background(palette.scrim.copy(alpha = dim)))
-    } else {
-        Box(Modifier.fillMaxSize().background(palette.scrim.copy(alpha = base)))
-    }
+    Box(Modifier.fillMaxSize().background(palette.scrim.copy(alpha = base)))
     Box(
         modifier = Modifier
             .fillMaxSize()

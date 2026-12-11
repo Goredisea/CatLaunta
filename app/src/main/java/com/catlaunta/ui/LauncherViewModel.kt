@@ -126,10 +126,10 @@ class LauncherViewModel(
                     it.copy(
                         textColorPreset = LauncherColorPreset.PURE_WHITE,
                         dim = 0.25f,
-                        useDefaultWallpaper = true,
                         fontPreset = FontPreset.PIXELAR,
                     )
                 }
+                runCatching { mediaRepository.applyMikuWallpaper() }
                 preferences.setMikuThemeMigrated(true)
             }
         }
@@ -323,6 +323,11 @@ class LauncherViewModel(
         }
         viewModelScope.launch { preferences.setAppCategoryOverrides(updated) }
     }
+
+    fun applyMikuWallpaper(): Boolean = mediaRepository.applyMikuWallpaper()
+
+    suspend fun hasPackIconFor(app: AppInfo, packPackage: String?): Boolean =
+        repository.hasPackIcon(app, packPackage)
 
     fun dismissNotification(key: String) = NotificationDetailStore.cancel(key)
 

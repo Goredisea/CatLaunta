@@ -68,6 +68,7 @@ fun AppRow(
     iconSize: Dp = 38.dp,
     labelSize: TextUnit = 18.sp,
     notificationPreview: String? = null,
+    hideLabel: Boolean = false,
     swipeEnabled: Boolean = false,
     onSwipeOpen: (() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
@@ -112,6 +113,7 @@ fun AppRow(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        if (!hideLabel) {
         Spacer(Modifier.width(20.dp))
         if (notificationPreview == null) {
             Text(
@@ -149,6 +151,7 @@ fun AppRow(
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
+        }
         }
         trailing?.invoke(this)
     }
@@ -193,8 +196,8 @@ fun SwipeRightRow(
                     },
                     onDragCancel = { scope.launch { offset.animateTo(0f, spring()) } },
                     onHorizontalDrag = { change, dragAmount ->
-                        change.consume()
                         val newValue = (offset.value + dragAmount).coerceIn(0f, maxPx)
+                        if (newValue > 0f || offset.value > 0f) change.consume()
                         scope.launch { offset.snapTo(newValue) }
                         if (newValue >= thresholdPx && !triggered) {
                             triggered = true
@@ -221,6 +224,7 @@ fun FolderRow(
     modifier: Modifier = Modifier,
     iconSize: Dp = 38.dp,
     labelSize: TextUnit = 18.sp,
+    hideLabel: Boolean = false,
     swipeEnabled: Boolean = false,
     onSwipeOpen: (() -> Unit)? = null,
 ) {
@@ -262,6 +266,7 @@ fun FolderRow(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+            if (!hideLabel) {
             Spacer(Modifier.width(20.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -284,6 +289,7 @@ fun FolderRow(
                     style = TextStyle(shadow = LocalLauncherShadow.current),
                     modifier = Modifier.padding(top = 2.dp),
                 )
+            }
             }
         }
     }
