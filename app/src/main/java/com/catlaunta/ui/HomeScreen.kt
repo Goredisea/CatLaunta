@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -915,7 +916,9 @@ private fun DrawerPage(
                             row.sectionKey != scrubSectionKey
                         val alpha by animateFloatAsState(
                             targetValue = if (hidden) 0f else 1f,
-                            animationSpec = tween(if (scrubbing) 100 else 180),
+                            // Active letter snaps in mid-scrub; others fade
+                            // out fast, and everything fades back on release.
+                            animationSpec = if (hidden) tween(100) else if (scrubbing) snap() else tween(180),
                             label = "drawerSectionAlpha",
                         )
                         Box(modifier = Modifier.graphicsLayer { this.alpha = alpha }) {
@@ -930,7 +933,7 @@ private fun DrawerPage(
                             row.app.section != scrubSectionKey
                         val alpha by animateFloatAsState(
                             targetValue = if (hidden) 0f else 1f,
-                            animationSpec = tween(if (scrubbing) 100 else 180),
+                            animationSpec = if (hidden) tween(100) else if (scrubbing) snap() else tween(180),
                             label = "drawerAppAlpha",
                         )
                         AppRow(

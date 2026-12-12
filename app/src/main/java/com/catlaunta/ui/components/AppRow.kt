@@ -211,7 +211,9 @@ fun SwipeRightRow(
     content: @Composable () -> Unit,
 ) {
     if (!enabled) {
-        content()
+        // The caller modifier (padding, animateItem, scrub alpha, ...)
+        // must still apply — dropping it here left drawer rows unfaded.
+        Box(modifier = modifier) { content() }
         return
     }
     val offset = remember { Animatable(0f) }
