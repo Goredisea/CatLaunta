@@ -32,6 +32,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -54,18 +57,47 @@ const val RAIL_HOME = "★"
 /** Final rail point past the last letter: gear → end-of-list section. */
 const val RAIL_END = "end"
 
-/** Proportional scrub index over the full touch height (backup-v3 formula). */
-internal fun alphabetIndexAt(y: Float, height: Float, count: Int): Int {
-    if (count <= 1 || height <= 0f) return 0
-    return ((y.coerceIn(0f, height) / height) * count).toInt().coerceIn(0, count - 1)
+// Measured Niagara geometry (reference device 411x900 dp). See brief §3.
+private const val RAIL_CELL_DP = 17f
+private const val GLYPH_EXTRA_LEFT_SHIFT_DP = 6f
+private const val GLYPH_CENTER_FROM_STRIP_END_DP = 21f
+private const val WAVE_FINGER_TO_APEX_DP = 75f
+private const val WAVE_APEX_TO_BUBBLE_DP = 33f
+private const val WAVE_RADIUS_DP = 70f
+private const val BUBBLE_MIN_CENTER_X_DP = 28f
+private const val BUBBLE_SIZE_DP = 40f
+private val RailBubbleColor = Color(0xFF0A508F)
+
+/** Slot under the finger. Slot i covers [top + i*cell, top + (i+1)*cell). */
+internal fun railSlotAt(y: Float, top: Float, cell: Float, count: Int): Int {
+    if (count <= 1 || cell <= 0f) return 0
+    return Math.floor(((y - top) / cell).toDouble()).toInt().coerceIn(0, count - 1)
 }
 
 /**
- * Floating-joystick drift: keep the previous drift within reach of the
- * finger so scrubbing past either end keeps moving the selection.
+ * Index drag: past the first/last slot the whole column follows the finger
+ * and stays displaced until release. Returns the new shift.
  */
-internal fun alphabetDriftAt(y: Float, height: Float, previous: Float, enabled: Boolean): Float =
-    if (!enabled || height <= 0f) 0f else previous.coerceIn(y - height, y)
+internal fun railShiftAt(y: Float, top: Float, cell: Float, count: Int, previous: Float): Float {
+    val first = top + previous
+    val last = first + count * cell
+    return when {
+        y < first -> previous + (y - first)
+        y > last -> previous + (y - last)
+        else -> previous
+    }
+}
+
+/** Curve amplitude (px): how far the apex shifts left from the rest X. */
+internal fun railBendAmplitude(fingerX: Float, restX: Float, apexOffset: Float, apexMinX: Float): Float =
+    (restX - maxOf(fingerX - apexOffset, apexMinX)).coerceAtLeast(0f)
+
+/** Leftward shift of a glyph at vertical [distanceY] from the finger. */
+internal fun railWavePull(distanceY: Float, amplitude: Float, radius: Float): Float {
+    if (amplitude < 0.5f) return 0f
+    val sigma2 = radius * amplitude
+    return amplitude * exp(-(distanceY * distanceY) / (2f * sigma2))
+}
 
 /**
  * Dual side rail. WAVE is the Niagara-style alphabet scrubber adapted from
@@ -115,9 +147,11 @@ fun SideRail(
 private class ScrubState {
     var active by mutableStateOf(false)
     var fingerY by mutableFloatStateOf(0f)
-    var inwardDistance by mutableFloatStateOf(0f)
+    var amp by mutableFloatStateOf(0f)
     var selectedIndex by mutableIntStateOf(0)
     var drift by mutableFloatStateOf(0f)
+    var frozenHeight = 0f
+    var stripLeftPx = 0f
 }
 
 @Composable
@@ -143,198 +177,131 @@ private fun WaveRail(
     val currentOnScrubFinished by rememberUpdatedState(onScrubFinished)
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
+    val scrub = remember { ScrubState() }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxHeight()
-            .width(48.dp),
+            .width(48.dp)
+            .onGloballyPositioned { scrub.stripLeftPx = it.positionInWindow().x },
     ) {
-        // Grace mapping: glyphs span the FULL touch height, so the index
-        // proportional to finger Y, the glyph centers and the bubble clamp
-        // all share one coordinate system — the bubble sits exactly on its
-        // letter at every height (no offset mismatch at the extremes).
-        val railSpan = if (maxHeight.value.isFinite() && maxHeight > 1.dp) {
-            maxHeight
-        } else {
-            480.dp
-        }
+        val railSpan = if (maxHeight.value.isFinite() && maxHeight > 1.dp) maxHeight else 480.dp
         val touchHeightPx = with(density) { railSpan.toPx() }
-        val cell = railSpan / entries.size
-        val railHeight = railSpan
-        val top = 0.dp
+        val cell = minOf(RAIL_CELL_DP.dp, railSpan / entries.size)
+        val cellPx = with(density) { cell.toPx() }
+        val stripWidthPx = with(density) { 48.dp.toPx() }
+        val restXPx = stripWidthPx - with(density) { GLYPH_CENTER_FROM_STRIP_END_DP.dp.toPx() }
+        val apexOffsetPx = with(density) { WAVE_FINGER_TO_APEX_DP.dp.toPx() }
+        val apexToBubblePx = with(density) { WAVE_APEX_TO_BUBBLE_DP.dp.toPx() }
+        val apexMinWindowPx = with(density) { (BUBBLE_MIN_CENTER_X_DP + WAVE_APEX_TO_BUBBLE_DP).dp.toPx() }
+        val waveRadiusPx = with(density) { WAVE_RADIUS_DP.dp.toPx() }
+        val bubbleHalfPx = with(density) { (BUBBLE_SIZE_DP / 2f).dp.toPx() }
 
-        val scrub = remember { ScrubState() }
-
-        // Horizontal pull: springy while scrubbing, but on release it must
-        // settle straight back to exactly 0 with a plain 120 ms tween — no
-        // spring overshoot/rebound, no residual offset when idle.
         val pullAnim = remember { Animatable(0f) }
         LaunchedEffect(scrub.active) {
             if (scrub.active) {
-                pullAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 700f),
-                )
+                pullAnim.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 700f))
             } else {
-                pullAnim.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(durationMillis = 120),
-                )
+                pullAnim.animateTo(0f, tween(durationMillis = 120))
             }
         }
-        // Vertical drift (floating joystick): follows the finger instantly
-        // while scrubbing (snap), springs back to 0 on release.
         val drift by animateFloatAsState(
             targetValue = if (scrub.active) scrub.drift else 0f,
             animationSpec = if (scrub.active) snap() else spring(dampingRatio = 0.8f, stiffness = 500f),
             label = "alphabetDrift",
         )
 
-        val cellPx = with(density) { cell.toPx() }
-        val railHeightPx = with(density) { railHeight.toPx() }
-        val topPx = with(density) { top.toPx() }
-        // Free elastic wave (Grace/Niagara): base pull 50.dp plus extra pull
-        // proportional to how far the finger drags in from the edge (x0.35,
-        // capped at another 50.dp), gaussian radius 82.dp. Letters stretch
-        // left following the finger without ever losing tracking.
-        val waveRadiusPx = with(density) { 82.dp.toPx() }
-        val basePullPx = with(density) { 50.dp.toPx() }
-        val stripWidthPx = with(density) { 48.dp.toPx() }
-        val extraCapPx = basePullPx
+        // Rail height FREEZES on touch: opening the drawer with the first
+        // letter shrinks the rail (FAB separation), and anchoring the column
+        // to the live height would jump it under the finger.
+        val layoutHeight: () -> Float = { if (scrub.active) scrub.frozenHeight else touchHeightPx }
+        val restTop: () -> Float = { layoutHeight() - entries.size * cellPx }
 
-        // Glyphs (visuals only; the touch strip below stays fixed). Finger
-        // position is read inside graphicsLayer (draw phase), so scrubbing
-        // never recomposes the rail — only selection changes do.
+        // Glyphs. All finger state is read in graphicsLayer (draw phase):
+        // dragging never recomposes WaveRail.
         Column(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .offset(y = top)
+                .offset(x = (-GLYPH_EXTRA_LEFT_SHIFT_DP).dp)
                 .width(30.dp)
-                .graphicsLayer { translationY = drift },
+                .graphicsLayer { translationY = restTop() + drift },
         ) {
             entries.forEachIndexed { index, entry ->
-                val highlighted = if (scrub.active) {
-                    scrub.selectedIndex == index
-                } else {
-                    entry == (selectedLetter ?: RAIL_HOME)
-                }
+                // Highlight only at rest; while dragging all letters are equal (Niagara).
+                val highlighted = !scrub.active && entry == (selectedLetter ?: RAIL_HOME)
                 Box(
                     modifier = Modifier
                         .size(width = 30.dp, height = cell)
                         .graphicsLayer {
-                            val distance = topPx + (index + 0.5f) * cellPx - scrub.fingerY
-                            val gaussian = exp(-(distance * distance) / (2f * waveRadiusPx * waveRadiusPx))
-                            val extraPull = (scrub.inwardDistance * 0.35f).coerceIn(0f, extraCapPx)
-                            translationX = if (pullAnim.value == 0f) 0f else
-                                -(basePullPx + extraPull) * gaussian * pullAnim.value
+                            val centerY = restTop() + drift + (index + 0.5f) * cellPx
+                            translationX = -railWavePull(
+                                distanceY = centerY - scrub.fingerY,
+                                amplitude = scrub.amp * pullAnim.value,
+                                radius = waveRadiusPx,
+                            )
                             val scale = if (highlighted) 1.25f else 1f
                             scaleX = scale
                             scaleY = scale
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (entry == RAIL_END) {
-                        GearGlyphIcon(
-                            tint = palette.text.copy(
-                                alpha = when {
-                                    highlighted -> 1f
-                                    scrub.active -> 0.85f
-                                    else -> 0.72f
-                                },
-                            ),
-                            modifier = Modifier.size(15.dp),
+                    when (entry) {
+                        RAIL_END -> GearGlyphIcon(tint = palette.text, modifier = Modifier.size(12.dp))
+                        RAIL_HOME -> StarOutlineGlyph(tint = palette.text, modifier = Modifier.size(12.dp))
+                        else -> Text(
+                            text = entry,
+                            color = palette.text,
+                            fontFamily = fonts.body,
+                            fontSize = 13.sp,
+                            lineHeight = 14.sp,
+                            fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Medium,
+                            style = TextStyle(shadow = LocalLauncherShadow.current),
                         )
-                    } else if (entry == RAIL_HOME) {
-                        StarOutlineGlyph(
-                            tint = palette.text.copy(
-                                alpha = when {
-                                    highlighted -> 1f
-                                    scrub.active -> 0.85f
-                                    else -> 0.72f
-                                },
-                            ),
-                            modifier = Modifier.size(15.dp),
-                        )
-                    } else Text(
-                        text = entry,
-                        color = palette.text.copy(
-                            alpha = when {
-                                highlighted -> 1f
-                                scrub.active -> 0.85f
-                                else -> 0.72f
-                            },
-                        ),
-                        fontFamily = fonts.body,
-                        fontSize = 10.sp,
-                        lineHeight = 11.sp,
-                        fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Medium,
-                        style = TextStyle(shadow = LocalLauncherShadow.current),
-                    )
+                    }
                 }
             }
         }
 
-        // Bubble always composed (Grace model): alpha/scale ride the wave
-        // pull, Y is the finger's clamped position read in the draw phase —
-        // 1:1 tracking with zero lag, fading out with the pull on release.
-        run {
-            val bubbleHalfPx = with(density) { 22.dp.toPx() }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-38).dp)
-                    .size(44.dp)
-                    .graphicsLayer {
-                        val extraPull = (scrub.inwardDistance * 0.35f).coerceIn(0f, extraCapPx)
-                        translationX = -(basePullPx + extraPull) * pullAnim.value
-                        val centerY = scrub.fingerY.coerceIn(cellPx / 2f, railHeightPx - cellPx / 2f)
-                        translationY = topPx + drift + centerY - bubbleHalfPx
-                        alpha = pullAnim.value.coerceIn(0f, 1f)
-                        val scale = 0.85f + pullAnim.value.coerceIn(0f, 1f) * 0.15f
-                        scaleX = scale
-                        scaleY = scale
-                    }
-                    .background(
-                        if (entries[scrub.selectedIndex] == RAIL_HOME) {
-                            androidx.compose.ui.graphics.Color(0xFFA89CE6)
-                        } else {
-                            palette.pinkAccent
-                        },
-                        CircleShape,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (entries[scrub.selectedIndex] == RAIL_END) {
-                    GearGlyphIcon(
-                        tint = androidx.compose.ui.graphics.Color(0xFF1A1B26),
-                        modifier = Modifier.size(22.dp),
-                    )
-                } else if (entries[scrub.selectedIndex] == RAIL_HOME) {
-                    StarOutlineGlyph(
-                        tint = androidx.compose.ui.graphics.Color(0xFF1A1B26),
-                        modifier = Modifier.size(22.dp),
-                    )
-                } else Text(
-                    text = entries[scrub.selectedIndex],
-                    color = androidx.compose.ui.graphics.Color.White,
+        // Bubble: center = apex - 33 dp, Y = finger Y. Fades with the wave pull.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(BUBBLE_SIZE_DP.dp)
+                .graphicsLayer {
+                    val p = pullAnim.value.coerceIn(0f, 1f)
+                    val centerX = restXPx - scrub.amp * p - apexToBubblePx * p
+                    translationX = centerX - (stripWidthPx - bubbleHalfPx)
+                    translationY = scrub.fingerY - bubbleHalfPx
+                    alpha = p
+                    val s = 0.85f + p * 0.15f
+                    scaleX = s
+                    scaleY = s
+                }
+                .background(RailBubbleColor, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            val key = entries[scrub.selectedIndex.coerceIn(0, entries.lastIndex)]
+            when (key) {
+                RAIL_END -> GearGlyphIcon(tint = Color.White, modifier = Modifier.size(22.dp))
+                RAIL_HOME -> StarOutlineGlyph(tint = Color.White, modifier = Modifier.size(22.dp))
+                else -> Text(
+                    text = key,
+                    color = Color.White,
                     fontFamily = fonts.body,
-                    fontSize = if (entries[scrub.selectedIndex] == RAIL_HOME) 16.sp else 15.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     style = TextStyle(shadow = LocalLauncherShadow.current),
                 )
             }
         }
 
-        // Latest values for the gesture handler. The pointerInput key must
-        // stay stable for the whole gesture: height/entries change the
-        // moment the first letter opens the drawer (FAB separation shrinks
-        // the rail), and a key change cancels the in-flight scrub — the
-        // "stops on the first try" bug. Read current values instead.
+        // Live values for the gesture. The pointerInput key must stay Unit:
+        // changing it mid-gesture (rail shrinks when the drawer opens) would
+        // cancel the drag.
         val currentEntries by rememberUpdatedState(entries)
+        val currentCellPx by rememberUpdatedState(cellPx)
         val currentTouchHeightPx by rememberUpdatedState(touchHeightPx)
 
-        // Full-height touch strip: scrubbing anywhere along the right edge
-        // drives the selection proportionally, independent of glyph layout.
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -346,6 +313,7 @@ private fun WaveRail(
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var lastIndex = -1
                         var scrubbingNotified = false
+                        scrub.frozenHeight = currentTouchHeightPx
                         scrub.drift = drift
                         scrub.active = true
                         try {
@@ -355,26 +323,26 @@ private fun WaveRail(
                                     change.consume()
                                     break
                                 }
-                                // 1:1 tracking: drift follows the finger
-                                // instantly (snap in the drift animation),
-                                // index/bubble read the drift-corrected Y
-                                // directly, wherever the finger wanders
-                                // horizontally once the scrub has started.
-                                val rawY = change.position.y
-                                val touchHeight = currentTouchHeightPx
-                                scrub.drift = alphabetDriftAt(rawY, touchHeight, scrub.drift, enabled = true)
-                                scrub.fingerY = (rawY - scrub.drift).coerceIn(0f, touchHeight)
-                                scrub.inwardDistance = (stripWidthPx - change.position.x).coerceAtLeast(0f)
-                                val index = alphabetIndexAt(scrub.fingerY, touchHeight, currentEntries.size)
+                                val n = currentEntries.size
+                                val cellNow = currentCellPx
+                                val h = scrub.frozenHeight
+                                val top = h - n * cellNow
+                                val y = change.position.y.coerceIn(0f, h)
+
+                                scrub.drift = railShiftAt(y, top, cellNow, n, scrub.drift)
+                                scrub.fingerY = y
+                                scrub.amp = railBendAmplitude(
+                                    fingerX = change.position.x,
+                                    restX = restXPx,
+                                    apexOffset = apexOffsetPx,
+                                    apexMinX = apexMinWindowPx - scrub.stripLeftPx,
+                                )
+                                val index = railSlotAt(y, top + scrub.drift, cellNow, n)
                                 if (index != lastIndex) {
                                     lastIndex = index
                                     scrub.selectedIndex = index
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     currentOnSelect(currentEntries[index])
-                                    // Notify scrubbing only after the first
-                                    // selection so the caller isolates that
-                                    // letter in the same frame (no flash of
-                                    // the full catalog on touch-down).
                                     if (!scrubbingNotified) {
                                         scrubbingNotified = true
                                         currentOnScrubbingChanged(true)
@@ -386,11 +354,6 @@ private fun WaveRail(
                                 change = next
                             }
                         } finally {
-                            // The horizontal pull settles back to 0 via the
-                            // LaunchedEffect(scrub.active) tween above. scrub.inwardDistance is
-                            // intentionally kept: resetting it here would snap
-                            // the extra pull mid-settle; the next touch
-                            // overwrites it and it is inert while pull is 0.
                             scrub.active = false
                             currentOnScrubbingChanged(false)
                             currentOnScrubFinished()
