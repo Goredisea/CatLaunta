@@ -108,18 +108,10 @@ internal sealed interface DrawerRow {
 }
 
 /**
- * Rows shown while the finger scrubs the alphabet rail: only the big header
- * of [sectionKey] and the apps that belong to it. Empty when the catalog has
- * no such section (the rail always offers `#`, even if unused).
- */
-internal fun drawerRowsForSection(rows: List<DrawerRow>, sectionKey: String): List<DrawerRow> =
-    rowsForSection(rows, sectionKey) { (it as? DrawerRow.Section)?.sectionKey }
-
-/**
- * Generic core of [drawerRowsForSection] (unit-testable without Android
- * stubs): [sectionKeyOf] returns the section key for headers and null for
- * regular rows. Collects the matching header and following rows until the
- * next header.
+ * Generic section slicer (unit-testable without Android stubs):
+ * [sectionKeyOf] returns the section key for headers and null for regular
+ * rows. Collects the matching header and following rows until the next
+ * header.
  */
 internal fun <T> rowsForSection(rows: List<T>, sectionKey: String, sectionKeyOf: (T) -> String?): List<T> {
     val result = mutableListOf<T>()
@@ -181,10 +173,6 @@ fun HomeScreen(
     val palette = LocalLauncherPalette.current
     val homeListState = rememberLazyListState()
     val drawerListState = rememberLazyListState()
-    // Separate state for the scrub-isolated letter view: it never scrolls
-    // (user scroll is locked while scrubbing), so switching letters always
-    // shows that section from its header with no position jumps.
-    val scrubListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var scrollJob by remember { mutableStateOf<Job?>(null) }
     var scrubbing by remember { mutableStateOf(false) }
@@ -278,24 +266,9 @@ fun HomeScreen(
         }
     }
 
-    // While the finger scrubs the rail, the drawer is isolated to the active
-    // letter: only its big header and its apps. On release the full grouped
-    // catalog comes back (see the positioning effect below).
-    val isolatedSectionKey = if (scrubbing) scrubSectionKey?.takeIf { it != RAIL_HOME } else null
-    val displayDrawerRows = remember(drawerRows, isolatedSectionKey) {
-        val filtered = isolatedSectionKey?.let { drawerRowsForSection(drawerRows, it) }
-        if (!filtered.isNullOrEmpty()) filtered else drawerRows
-    }
-    val drawerIsolated = isolatedSectionKey != null && displayDrawerRows.size != drawerRows.size
-
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val density = LocalDensity.current
-    // Two app-row heights in px: the active letter header sits at row 2
-    // (with air above) both while scrubbing and after release.
-    val twoRowsPx = with(density) {
-        ((settings.iconSizeDp + settings.appItemSpacingDp * 2f) * 2f).dp.roundToPx()
-    }
     val sectionHighlightThreshold = with(density) { 132.dp.roundToPx() }
 
     val selectedSectionKey by remember(drawerRows, drawerListState, sectionHighlightThreshold) {
@@ -327,7 +300,7 @@ fun HomeScreen(
         }
     }
 
-    fun jumpToDrawer(sectionKey: String) {
+    fun jumpToDrawer(sectionKey: String, immediate: Boolean = false) {
         if (sectionKey == RAIL_HOME) {
             onDrawerOpenChange(false)
             return
@@ -336,18 +309,21 @@ fun HomeScreen(
         val target = drawerSectionStarts[sectionKey] ?: return
         scrollJob?.cancel()
         scrollJob = scope.launch {
-            delay(30)
-            // -twoRowsPx: the header lands at row 2 (air above), exactly
-            // where the isolated scrub view (2 top spacers) had it.
-            drawerListState.scrollToItem(target, scrollOffset = -twoRowsPx)
+            if (!immediate) delay(30)
+            // Instant positioning in the one full catalog list. LazyList
+            // clamps at the content end, so early letters land at the top
+            // (below the top padding) and late ones (W, X, #) keep their
+            // natural mid/low position with no artificial space below.
+            drawerListState.scrollToItem(target)
         }
     }
 
     /**
      * Rail letter selection while scrubbing (wave mode). The star goes clean
-     * back to Home; any other key opens the drawer and isolates that letter
-     * until the finger lifts — positioning in the full list happens on
-     * release (see below), not by scrolling through the whole catalog.
+     * back to Home; any other key keeps the single full catalog mounted,
+     * scrolls it instantly to that letter's natural position and lets
+     * DrawerPage hide every other row with alpha. On release the rows fade
+     * back in place — the active letter never moves a pixel.
      */
     fun onRailLetter(key: String) {
         if (key == RAIL_HOME) {
@@ -356,36 +332,7 @@ fun HomeScreen(
             return
         }
         scrubSectionKey = key
-        if (!drawerOpenState.value) onDrawerOpenChange(true)
-    }
-
-    // New scrub gesture: the isolated letter view starts with 2 spacer rows
-    // (see DrawerPage), putting its header at index 2 — the same place the
-    // released full list puts it (-twoRowsPx), so the header does not jump.
-    LaunchedEffect(scrubbing) {
-        if (scrubbing) {
-            scrubListState.scrollToItem(0)
-        }
-    }
-
-    // Finger lifted: the full catalog is shown again, positioned at the
-    // header of the letter where the scrub ended so manual scroll continues
-    // from there. Runs after the full rows recompose (state-driven), so the
-    // target index is valid. Cleared immediately so reopening the drawer
-    // later does not re-jump.
-    LaunchedEffect(scrubbing, drawerOpen) {
-        if (!scrubbing && drawerOpen) {
-            val key = scrubSectionKey
-            if (key != null && key != RAIL_HOME) {
-                val target = drawerSectionStarts[key]
-                scrubSectionKey = null
-                if (target != null) {
-                    // -twoRowsPx: the header lands at row 2 (air above), exactly
-            // where the isolated scrub view (2 top spacers) had it.
-            drawerListState.scrollToItem(target, scrollOffset = -twoRowsPx)
-                }
-            }
-        }
+        jumpToDrawer(key, immediate = drawerOpenState.value)
     }
 
     val pullThreshold = with(density) { 96.dp.toPx() }
@@ -497,8 +444,8 @@ fun HomeScreen(
         ) { open ->
             if (open) {
                 DrawerPage(
-                    rows = displayDrawerRows,
-                    listState = if (drawerIsolated) scrubListState else drawerListState,
+                    rows = drawerRows,
+                    listState = drawerListState,
                     userScrollEnabled = !scrubbing,
                     statusTop = statusTop,
                     navBottom = navBottom,
@@ -507,7 +454,8 @@ fun HomeScreen(
                     onLaunch = onLaunch,
                     onLongPress = onLongPress,
                     onCloseDrawer = { onDrawerOpenChange(false) },
-                    isolated = drawerIsolated,
+                    scrubbing = scrubbing,
+                    scrubSectionKey = scrubSectionKey,
                     pullGestures = drawerPullGestures,
                     onOpenSearch = onOpenSearch,
                     onOpenSettings = onOpenSettings,
@@ -590,24 +538,9 @@ fun HomeScreen(
                 railWarm = true
                 jumpToDrawer("cat:${category.name}")
             },
-            onScrubbingChanged = { scrubbing = it },
-            onScrubFinished = {
-                // Pre-position the full-list state at the released letter
-                // before it reattaches, so the first full-catalog frame is
-                // already there (no one-frame flash at the old position).
-                // The LaunchedEffect(scrubbing) below re-asserts the same
-                // target as the authoritative fallback.
-                val key = scrubSectionKey
-                if (key != null && key != RAIL_HOME) {
-                    val target = drawerSectionStarts[key]
-                    if (target != null) {
-                        scope.launch {
-                            runCatching {
-                                drawerListState.scrollToItem(target, scrollOffset = -twoRowsPx)
-                            }
-                        }
-                    }
-                }
+            onScrubbingChanged = { isScrubbing ->
+                scrubbing = isScrubbing
+                if (!isScrubbing) scrubSectionKey = null
             },
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -908,17 +841,21 @@ private fun DrawerPage(
     onCloseDrawer: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
-    // True while the alphabet rail is being scrubbed: [rows] then holds only
-    // the active letter's header + apps (preceded by 2 spacer rows so the
-    // header sits at index 2, same place as on release), and the
-    // Recent/Settings footer is hidden.
-    isolated: Boolean = false,
+    // While the alphabet rail is being scrubbed the full catalog stays
+    // mounted and positioned; rows outside [scrubSectionKey] fade to
+    // alpha 0 (tween 100) and fade back in place on release (tween 180).
+    scrubbing: Boolean = false,
+    scrubSectionKey: String? = null,
     pullGestures: NestedScrollConnection,
 ) {
     val density = LocalDensity.current
     val swipeRightThreshold = with(density) { 56.dp.toPx() }
-    val appRowHeightDp = (settings.iconSizeDp + settings.appItemSpacingDp * 2f).dp
     val closeState = rememberUpdatedState(onCloseDrawer)
+    val footerAlpha by animateFloatAsState(
+        targetValue = if (scrubbing) 0f else 1f,
+        animationSpec = tween(if (scrubbing) 100 else 180),
+        label = "drawerFooterAlpha",
+    )
 
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -957,16 +894,6 @@ private fun DrawerPage(
             ),
             verticalArrangement = Arrangement.Top,
         ) {
-            if (isolated) {
-                // Two rows of air above the header: index 2 while scrubbing,
-                // matching scrollOffset = -twoRowsPx on release.
-                item(key = "scrub-top-spacer-1", contentType = "drawer-spacer") {
-                    Spacer(Modifier.height(appRowHeightDp))
-                }
-                item(key = "scrub-top-spacer-2", contentType = "drawer-spacer") {
-                    Spacer(Modifier.height(appRowHeightDp))
-                }
-            }
             items(
                 count = rows.size,
                 key = { index ->
@@ -983,54 +910,95 @@ private fun DrawerPage(
                 },
             ) { index ->
                 when (val row = rows[index]) {
-                    is DrawerRow.Section -> LetterHeader(
-                        letter = row.category?.let { categoryLabel(it) } ?: row.sectionKey,
-                    )
+                    is DrawerRow.Section -> {
+                        val hidden = scrubbing && scrubSectionKey != null &&
+                            row.sectionKey != scrubSectionKey
+                        val alpha by animateFloatAsState(
+                            targetValue = if (hidden) 0f else 1f,
+                            animationSpec = tween(if (scrubbing) 100 else 180),
+                            label = "drawerSectionAlpha",
+                        )
+                        Box(modifier = Modifier.graphicsLayer { this.alpha = alpha }) {
+                            LetterHeader(
+                                letter = row.category?.let { categoryLabel(it) } ?: row.sectionKey,
+                            )
+                        }
+                    }
 
-                    is DrawerRow.App -> AppRow(
-                        app = row.app,
-                        onClick = { onLaunch(row.app) },
-                        onLongClick = { onLongPress(row.app) },
-                        iconSize = settings.iconSizeDp.dp,
-                        labelSize = 16.sp,
-                    verticalPadding = settings.appItemSpacingDp.dp,
-                        notificationPreview = notificationPreviews[row.app.packageName],
-                        // Placement animation lets rows glide between the
-                        // scrub-isolated view and the full catalog on release.
-                        modifier = Modifier.animateItem(),
-                    )
+                    is DrawerRow.App -> {
+                        val hidden = scrubbing && scrubSectionKey != null &&
+                            row.app.section != scrubSectionKey
+                        val alpha by animateFloatAsState(
+                            targetValue = if (hidden) 0f else 1f,
+                            animationSpec = tween(if (scrubbing) 100 else 180),
+                            label = "drawerAppAlpha",
+                        )
+                        AppRow(
+                            app = row.app,
+                            onClick = { onLaunch(row.app) },
+                            onLongClick = { onLongPress(row.app) },
+                            iconSize = settings.iconSizeDp.dp,
+                            labelSize = 16.sp,
+                            verticalPadding = settings.appItemSpacingDp.dp,
+                            notificationPreview = notificationPreviews[row.app.packageName],
+                            modifier = Modifier
+                                .animateItem()
+                                .graphicsLayer { this.alpha = alpha },
+                        )
+                    }
                 }
             }
-        if (!isolated) {
         item(key = "drawer-footer-label") {
-            Text(
-                text = stringResource(R.string.app_name),
-                color = LocalLauncherPalette.current.tertiary,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 24.dp, bottom = 4.dp),
-            )
-        }
-        item(key = "drawer-recent") {
-            DrawerFooterRow(
-                label = stringResource(R.string.search_reason_recent),
-                onClick = onOpenSearch,
-            ) { tint -> com.catlaunta.ui.components.ClockGlyphIcon(tint) }
-        }
-        item(key = "drawer-settings") {
-            DrawerFooterRow(
-                label = stringResource(R.string.settings_title),
-                onClick = onOpenSettings,
-            ) { tint ->
-                Icon(
-                    imageVector = Icons.Filled.Settings,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(24.dp),
+            Box(modifier = Modifier.graphicsLayer { alpha = footerAlpha }) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    color = LocalLauncherPalette.current.tertiary,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 24.dp, bottom = 4.dp),
                 )
             }
         }
+        item(key = "drawer-recent") {
+            Box(modifier = Modifier.graphicsLayer { alpha = footerAlpha }) {
+                DrawerFooterRow(
+                    label = stringResource(R.string.search_reason_recent),
+                    onClick = onOpenSearch,
+                ) { tint -> com.catlaunta.ui.components.ClockGlyphIcon(tint) }
+            }
+        }
+        item(key = "drawer-settings") {
+            Box(modifier = Modifier.graphicsLayer { alpha = footerAlpha }) {
+                DrawerFooterRow(
+                    label = stringResource(R.string.settings_title),
+                    onClick = onOpenSettings,
+                ) { tint ->
+                    Icon(
+                        imageVector = Icons.Filled.Settings,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
         }
         }
+
+        // Top fade: rows scrolling under the status bar dissolve into the
+        // drawer veil instead of clipping hard against it (Niagara capture).
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(80.dp)
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF0D1322).copy(alpha = 0.9f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
+        )
     }
 }
 

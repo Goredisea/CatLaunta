@@ -128,7 +128,7 @@ object BackupCodec {
             showClock = bool("showClock", d.showClock),
             showDate = bool("showDate", d.showDate),
             showBattery = bool("showBattery", d.showBattery),
-            clock24h = settingsMap["clock24h"] as? Boolean,
+            clock24h = settingsMap["clock24h"] as? Boolean ?: d.clock24h,
             clockStyle = enum("clockStyle", d.clockStyle, ClockStyle.entries.toTypedArray()),
             swipeUpAction = enum("swipeUpAction", d.swipeUpAction, GestureAction.entries.toTypedArray()),
             swipeDownAction = enum("swipeDownAction", d.swipeDownAction, GestureAction.entries.toTypedArray()),

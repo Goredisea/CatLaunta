@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -175,7 +177,6 @@ fun SearchOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
             .imePadding(),
     ) {
         Box(
@@ -190,7 +191,7 @@ fun SearchOverlay(
                     alpha = contentAlpha
                     translationY = (1f - contentAlpha) * emergePx
                 }
-                .windowInsetsPadding(WindowInsets.statusBars)
+                .statusBarsPadding()
                 .padding(top = 12.dp, start = 16.dp, end = 16.dp),
         ) {
             Row(
@@ -200,7 +201,7 @@ fun SearchOverlay(
                         translationY = -(1f - contentAlpha) * emergePx
                     }
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 52.dp)
                     .clip(RoundedCornerShape(28.dp))
                     .background(Color(0xFF171C28))
                     .padding(horizontal = 16.dp),
@@ -219,6 +220,7 @@ fun SearchOverlay(
                     cursorBrush = SolidColor(palette.pinkAccent),
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 52.dp)
                         .focusRequester(focusRequester),
                     decorationBox = { innerTextField ->
                         Box {

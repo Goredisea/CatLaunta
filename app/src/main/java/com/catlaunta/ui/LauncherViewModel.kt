@@ -132,22 +132,9 @@ class LauncherViewModel(
     private var lastIconStyle: IconStyle = _settings.value.toIconStyle()
 
     init {
-        // One-time v4 Miku theme migration (key-guarded in the repository):
-        // applies Pure White, the Miku wallpaper at dim 0.25 and Pixelar
-        // exactly once; later user changes are respected forever.
-        viewModelScope.launch {
-            if (!preferences.isMikuThemeMigrated()) {
-                preferences.updateSettings {
-                    it.copy(
-                        textColorPreset = LauncherColorPreset.PURE_WHITE,
-                        dim = 0.25f,
-                        fontPreset = FontPreset.PIXELAR,
-                    )
-                }
-                runCatching { mediaRepository.applyMikuWallpaper() }
-                preferences.setMikuThemeMigrated(true)
-            }
-        }
+        // The calibrated backup configuration is now the built-in default
+        // theme (LauncherSettings defaults); no one-time migration runs, so
+        // fresh installs keep it exactly and stored user settings win.
         viewModelScope.launch {
             preferences.settingsFlow.collect { newSettings ->
                 val newStyle = newSettings.toIconStyle()
