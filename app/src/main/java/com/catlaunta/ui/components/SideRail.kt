@@ -149,15 +149,19 @@ private fun WaveRail(
             .fillMaxHeight()
             .width(48.dp),
     ) {
-        val touchHeightPx = with(density) { maxHeight.toPx() }
-        val available = if (maxHeight.value.isFinite() && maxHeight > 1.dp) {
-            maxHeight - 12.dp
+        // Grace mapping: glyphs span the FULL touch height, so the index
+        // proportional to finger Y, the glyph centers and the bubble clamp
+        // all share one coordinate system — the bubble sits exactly on its
+        // letter at every height (no offset mismatch at the extremes).
+        val railSpan = if (maxHeight.value.isFinite() && maxHeight > 1.dp) {
+            maxHeight
         } else {
             480.dp
         }
-        val cell = (available / entries.size).coerceAtMost(26.dp).coerceAtLeast(13.dp)
-        val railHeight = cell * entries.size
-        val top = (maxHeight - railHeight) / 2
+        val touchHeightPx = with(density) { railSpan.toPx() }
+        val cell = railSpan / entries.size
+        val railHeight = railSpan
+        val top = 0.dp
 
         val scrub = remember { ScrubState() }
 
