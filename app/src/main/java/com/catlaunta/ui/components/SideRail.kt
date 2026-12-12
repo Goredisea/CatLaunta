@@ -86,7 +86,6 @@ fun SideRail(
     onScrubbingChanged: (Boolean) -> Unit = {},
     onScrubFinished: () -> Unit = {},
     includeEnd: Boolean = false,
-    onScrubProgress: (Float) -> Unit = {},
 ) {
     when (mode) {
         SideRailMode.WAVE -> WaveRail(
@@ -97,7 +96,6 @@ fun SideRail(
             onScrubbingChanged = onScrubbingChanged,
             onScrubFinished = onScrubFinished,
             includeEnd = includeEnd,
-            onScrubProgress = onScrubProgress,
         )
         SideRailMode.CATEGORIES -> CategoryRail(
             selectedCategory = selectedCategory,
@@ -131,7 +129,6 @@ private fun WaveRail(
     onScrubbingChanged: (Boolean) -> Unit = {},
     onScrubFinished: () -> Unit = {},
     includeEnd: Boolean = false,
-    onScrubProgress: (Float) -> Unit = {},
 ) {
     val palette = LocalLauncherPalette.current
     val fonts = LocalLauncherFonts.current
@@ -144,7 +141,6 @@ private fun WaveRail(
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentOnScrubbingChanged by rememberUpdatedState(onScrubbingChanged)
     val currentOnScrubFinished by rememberUpdatedState(onScrubFinished)
-    val currentOnScrubProgress by rememberUpdatedState(onScrubProgress)
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
 
@@ -368,9 +364,6 @@ private fun WaveRail(
                                 val touchHeight = currentTouchHeightPx
                                 scrub.drift = alphabetDriftAt(rawY, touchHeight, scrub.drift, enabled = true)
                                 scrub.fingerY = (rawY - scrub.drift).coerceIn(0f, touchHeight)
-                                currentOnScrubProgress(
-                                    if (touchHeight > 0f) (scrub.fingerY / touchHeight).coerceIn(0f, 1f) else 0f,
-                                )
                                 scrub.inwardDistance = (stripWidthPx - change.position.x).coerceAtLeast(0f)
                                 val index = alphabetIndexAt(scrub.fingerY, touchHeight, currentEntries.size)
                                 if (index != lastIndex) {

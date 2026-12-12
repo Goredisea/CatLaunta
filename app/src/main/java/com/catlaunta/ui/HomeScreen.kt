@@ -48,9 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -96,7 +94,6 @@ import com.catlaunta.ui.components.SideRail
 import com.catlaunta.ui.theme.LocalLauncherPalette
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -184,9 +181,6 @@ fun HomeScreen(
     var scrollJob by remember { mutableStateOf<Job?>(null) }
     var scrubbing by remember { mutableStateOf(false) }
     var scrubSectionKey by remember { mutableStateOf<String?>(null) }
-    // Continuous scrub fraction written by the rail handler and read only
-    // by DrawerPage's scroll effect (no recomposition per move).
-    val scrubFraction = remember { mutableFloatStateOf(0f) }
     var railWarm by remember { mutableStateOf(true) }
 
     val executeGestureState = rememberUpdatedState { action: GestureAction ->
@@ -311,7 +305,7 @@ fun HomeScreen(
         }
     }
 
-    fun jumpToDrawer(sectionKey: String, immediate: Boolean = false) {
+    fun jumpToDrawer(sectionKey: String) {
         if (sectionKey == RAIL_HOME) {
             onDrawerOpenChange(false)
             return
@@ -326,21 +320,21 @@ fun HomeScreen(
         }
         scrollJob?.cancel()
         scrollJob = scope.launch {
-            if (!immediate) delay(30)
-            // Instant positioning in the one full catalog list. LazyList
-            // clamps at the content end, so early letters land at the top
-            // (below the top padding) and late ones (W, X, #) keep their
-            // natural mid/low position with no artificial space below.
+            // Grace model: instant positioning in the one full catalog list.
+            // LazyList clamps at the content end, so early letters land at
+            // the top and late ones (W, X, #) keep their natural position
+            // with no artificial space below. The pending position applies
+            // on the next layout even if the drawer is still sliding in.
             drawerListState.scrollToItem(target)
         }
     }
 
     /**
      * Rail letter selection while scrubbing (wave mode). The star goes clean
-     * back to Home; any other key just records the active section — the
-     * list itself scrolls continuously with the finger fraction inside
-     * DrawerPage, so there are no per-letter jumps. On release the rows
-     * fade back in place and the list stays exactly where the finger left it.
+     * back to Home; any other key keeps the single full catalog mounted,
+     * scrolls it instantly to that letter's natural position and lets
+     * DrawerPage hide every other row. On release the rows fade back in
+     * place — the active letter never moves a pixel.
      */
     fun onRailLetter(key: String) {
         if (key == RAIL_HOME) {
@@ -349,7 +343,7 @@ fun HomeScreen(
             return
         }
         scrubSectionKey = key
-        if (!drawerOpenState.value) onDrawerOpenChange(true)
+        jumpToDrawer(key)
     }
 
     val pullThreshold = with(density) { 96.dp.toPx() }
@@ -477,7 +471,6 @@ fun HomeScreen(
                     onCloseDrawer = { onDrawerOpenChange(false) },
                     scrubbing = scrubbing,
                     scrubSectionKey = scrubSectionKey,
-                    scrubFraction = scrubFraction,
                     pullGestures = drawerPullGestures,
                     onOpenSearch = onOpenSearch,
                     onOpenSettings = onOpenSettings,
@@ -566,7 +559,6 @@ fun HomeScreen(
                 scrubbing = isScrubbing
                 if (!isScrubbing) scrubSectionKey = null
             },
-            onScrubProgress = { scrubFraction.floatValue = it },
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .graphicsLayer { alpha = railAlpha; translationX = (1f - railAlpha) * railShiftPx }
@@ -872,7 +864,6 @@ private fun DrawerPage(
     // with one shared clock (tween 140) while the last letter stays opaque.
     scrubbing: Boolean = false,
     scrubSectionKey: String? = null,
-    scrubFraction: MutableFloatState = mutableFloatStateOf(0f),
     pullGestures: NestedScrollConnection,
 ) {
     val density = LocalDensity.current
@@ -887,30 +878,6 @@ private fun DrawerPage(
         animationSpec = if (!scrubbing) tween(140) else androidx.compose.animation.core.snap(),
         label = "drawerReleaseFade",
     )
-
-    // Continuous proportional scrolling while scrubbing (Niagara model):
-    // the list tracks the finger fraction smoothly instead of jumping
-    // section to section. Reading the fraction via snapshotFlow keeps this
-    // out of composition — no recomposition per move.
-    LaunchedEffect(scrubbing) {
-        if (!scrubbing) return@LaunchedEffect
-        snapshotFlow { scrubFraction.floatValue }
-            .collectLatest { fraction ->
-                val info = listState.layoutInfo
-                val total = info.totalItemsCount
-                if (total <= 0) return@collectLatest
-                val avgHeight = info.visibleItemsInfo
-                    .map { it.size }
-                    .average()
-                    .toFloat()
-                    .takeIf { it > 0f }
-                    ?: with(density) { 40.dp.toPx() }
-                val preciseIndex = fraction.coerceIn(0f, 1f) * (total - 1)
-                val index = preciseIndex.toInt().coerceIn(0, total - 1)
-                val withinPx = ((preciseIndex - index) * avgHeight).roundToInt()
-                listState.scrollToItem(index, scrollOffset = -withinPx)
-            }
-    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
