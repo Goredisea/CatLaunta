@@ -214,10 +214,20 @@ class LauncherViewModel(
         super.onCleared()
     }
 
-    fun reload() {
+    private var lastReloadStyle: IconStyle? = null
+
+    /**
+     * Reloads the catalog only when something actually changed: a repeated
+     * call with the already-loaded style (e.g. returning to the launcher)
+     * is a no-op instead of re-scanning PackageManager and re-emitting the
+     * whole list. Package changes, icon overrides and imports pass force.
+     */
+    fun reload(force: Boolean = false) {
+        val style = _settings.value.toIconStyle().copy(iconOverrides = _appIconOverrides.value)
+        if (!force && style == lastReloadStyle && _apps.value.isNotEmpty()) return
+        lastReloadStyle = style
         reloadJob?.cancel()
         reloadJob = viewModelScope.launch {
-            val style = _settings.value.toIconStyle().copy(iconOverrides = _appIconOverrides.value)
             // Phase 1: disk caches only (apps index + rendered icons) so the
             // catalog is on screen immediately, with no empty state.
             val cached = runCatching { repository.loadCachedApps(style) }.getOrNull()
@@ -281,7 +291,7 @@ class LauncherViewModel(
         if (!packageName.isNullOrBlank()) {
             repository.invalidateIcon(packageName)
         }
-        reload()
+        reload(force = true)
         refreshIconPacks()
     }
 
@@ -358,7 +368,7 @@ class LauncherViewModel(
         }
         _appIconOverrides.value = updated
         viewModelScope.launch { preferences.setAppIconOverrides(updated) }
-        reload()
+        reload(force = true)
     }
 
     fun setPopupRowVisible(rowKey: String, visible: Boolean) {
@@ -401,7 +411,7 @@ class LauncherViewModel(
             val ok = runCatching { preferences.importBackupJson(json) }.getOrDefault(false)
             if (ok) {
                 // Icon overrides/settings may change rendering; reload app icons.
-                reload()
+                reload(force = true)
             }
             onResult(ok)
         }

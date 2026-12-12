@@ -8,6 +8,8 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -174,37 +176,27 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
         context.startActivity(Intent(context, SettingsActivity::class.java))
     }
 
-    BackHandler(enabled = searchOpen || favoritesEditorOpen || themeEditorOpen || popupTarget != null || drawerOpen) {
+    // Always intercept back: overlays close first, and at the root the
+    // press is consumed instead of finishing the activity — finishing made
+    // the system relaunch the launcher and reload the whole app catalog.
+    BackHandler(enabled = true) {
         when {
             popupTarget != null -> popupTarget = null
             drawerOpen -> drawerOpen = false
             themeEditorOpen -> themeEditorOpen = false
             searchOpen -> searchOpen = false
             favoritesEditorOpen -> favoritesEditorOpen = false
+            else -> Unit
         }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
         ScrimBackground(settings)
 
-        if (themeEditorOpen) {
-            ThemeEditorScreen(
-                viewModel = viewModel,
-                initialTab = themeEditorTab,
-                onClose = { themeEditorOpen = false },
-            )
-        } else if (favoritesEditorOpen) {
-            FavoritesEditorScreen(
-                apps = visibleApps,
-                favoriteApps = favoriteApps,
-                searchCounts = searchCounts,
-                onSortByUsage = viewModel::sortFavoritesByUsage,
-                onClose = { favoritesEditorOpen = false },
-                onToggleFavorite = { app -> viewModel.toggleFavorite(app.packageName) },
-                onMove = { app, direction -> viewModel.moveFavorite(app.packageName, direction) },
-            )
-        } else {
-            HomeScreen(
+        // Home stays mounted underneath the editors so returning (back
+        // button or ✓) never rebuilds the lists or loses scroll position;
+        // the editors draw on top of it below.
+        HomeScreen(
                 apps = visibleApps,
                 favoriteApps = favoriteApps,
                 folders = folders,
@@ -235,6 +227,41 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
                 onLockScreen = { viewModel.lockScreen() },
                 onOpenSettings = { openSettings() },
             )
+
+        if (themeEditorOpen) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {},
+            ) {
+                ThemeEditorScreen(
+                    viewModel = viewModel,
+                    initialTab = themeEditorTab,
+                    onClose = { themeEditorOpen = false },
+                )
+            }
+        } else if (favoritesEditorOpen) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {},
+            ) {
+                FavoritesEditorScreen(
+                    apps = visibleApps,
+                    favoriteApps = favoriteApps,
+                    searchCounts = searchCounts,
+                    onSortByUsage = viewModel::sortFavoritesByUsage,
+                    onClose = { favoritesEditorOpen = false },
+                    onToggleFavorite = { app -> viewModel.toggleFavorite(app.packageName) },
+                    onMove = { app, direction -> viewModel.moveFavorite(app.packageName, direction) },
+                )
+            }
         }
 
         if (searchOpen) {
