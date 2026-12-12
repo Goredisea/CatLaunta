@@ -293,6 +293,14 @@ private fun WaveRail(
             }
         }
 
+        // Latest values for the gesture handler. The pointerInput key must
+        // stay stable for the whole gesture: height/entries change the
+        // moment the first letter opens the drawer (FAB separation shrinks
+        // the rail), and a key change cancels the in-flight scrub — the
+        // "stops on the first try" bug. Read current values instead.
+        val currentEntries by rememberUpdatedState(entries)
+        val currentTouchHeightPx by rememberUpdatedState(touchHeightPx)
+
         // Full-height touch strip: scrubbing anywhere along the right edge
         // drives the selection proportionally, independent of glyph layout.
         Box(
@@ -301,7 +309,7 @@ private fun WaveRail(
                 .fillMaxHeight()
                 .width(48.dp)
                 .systemGestureExclusion()
-                .pointerInput(entries, touchHeightPx) {
+                .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var lastIndex = -1
@@ -316,20 +324,21 @@ private fun WaveRail(
                                     break
                                 }
                                 val rawY = change.position.y
-                                driftState = alphabetDriftAt(rawY, touchHeightPx, driftState, enabled = true)
+                                val touchHeight = currentTouchHeightPx
+                                driftState = alphabetDriftAt(rawY, touchHeight, driftState, enabled = true)
                                 // snapTo is a restricted-suspend call inside
                                 // the gesture scope; hop via the composition
                                 // scope (main dispatcher preserves order).
                                 driftScope.launch { driftAnim.snapTo(driftState) }
-                                val effectiveY = (rawY - driftState).coerceIn(0f, touchHeightPx)
+                                val effectiveY = (rawY - driftState).coerceIn(0f, touchHeight)
                                 fingerY = effectiveY
                                 inwardPx = (stripWidthPx - change.position.x).coerceAtLeast(0f)
-                                val index = alphabetIndexAt(effectiveY, touchHeightPx, entries.size)
+                                val index = alphabetIndexAt(effectiveY, touchHeight, currentEntries.size)
                                 if (index != lastIndex) {
                                     lastIndex = index
                                     activeIndex = index
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    currentOnSelect(entries[index])
+                                    currentOnSelect(currentEntries[index])
                                     // Notify scrubbing only after the first
                                     // selection so the caller isolates that
                                     // letter in the same frame (no flash of
