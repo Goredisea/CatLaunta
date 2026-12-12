@@ -6,6 +6,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -52,6 +57,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -67,11 +73,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.catlaunta.R
@@ -102,10 +110,11 @@ enum class EditorTab { ICONS, CLOCK, FONT, COLOR, MORE }
 private val EditorCardColor = Color(0xFF1B1E33)
 
 /**
- * Full-screen live theme editor, modelled on the reference capture: a phone
- * frame preview on top, a floating pill toolbar below it, and a compact
- * panel that unfolds above the pill. Everything edits a draft copy; the
- * check button is the only way into [com.catlaunta.data.SettingsRepository].
+ * Full-screen live theme editor, modelled on the reference capture: a giant
+ * phone-frame preview filling the space between the top bar and the floating
+ * pill toolbar, with the selected tab's panel sliding up over its lower
+ * part. Everything edits a draft copy; the check button is the only way
+ * into [com.catlaunta.data.SettingsRepository].
  */
 @Composable
 fun ThemeEditorScreen(
@@ -122,7 +131,9 @@ fun ThemeEditorScreen(
     val iconPacks by viewModel.iconPacks.collectAsState()
 
     var draft by remember { mutableStateOf<LauncherSettings?>(null) }
-    var tab by remember { mutableStateOf<EditorTab?>(initialTab) }
+    // Opens on the full preview (reference capture); a tab opens its panel
+    // over the preview. [initialTab] is kept for call-site compatibility.
+    var tab by remember { mutableStateOf<EditorTab?>(null) }
     val listState = rememberLazyListState()
     var missingApps by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
     val scope = rememberCoroutineScope()
@@ -250,49 +261,76 @@ fun ThemeEditorScreen(
                 }
             }
 
-            LazyColumn(
-                state = listState,
+            // Giant preview filling the space between the top bar and the
+            // pill; the selected tab's panel slides up over its lower part.
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 12.dp),
             ) {
-                item(key = "preview") {
-                    PhonePreview(
-                        draft = current,
-                        previewApps = previewFavorites,
+                PhonePreview(
+                    draft = current,
+                    previewApps = previewFavorites,
+                    modifier = Modifier.fillMaxSize(),
+                )
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = tab != null,
+                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.62f),
+                ) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(320.dp),
-                    )
-                }
-                item(key = "panel") {
-                    Column(modifier = Modifier.padding(top = 6.dp)) {
-                        when (tab) {
-                            EditorTab.ICONS -> IconsPanel(
-                                draft = current,
-                                iconPacks = iconPacks.map { it.label to it.packageName },
-                                missingApps = missingApps,
-                                updateDraft = updateDraft,
+                            .fillMaxSize()
+                            .clip(
+                                RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
                             )
-                            EditorTab.CLOCK -> ClockPanel(
-                                draft = current,
-                                updateDraft = updateDraft,
-                            )
-                            EditorTab.FONT -> FontPanel(
-                                draft = current,
-                                updateDraft = updateDraft,
-                                onImport = { importFont.launch(arrayOf("*/*")) },
-                            )
-                            EditorTab.COLOR -> ColorPanel(
-                                draft = current,
-                                updateDraft = updateDraft,
-                            )
-                            EditorTab.MORE -> MorePanel(
-                                draft = current,
-                                updateDraft = updateDraft,
-                            )
-                            null -> Unit
+                            .background(palette.sheet),
+                    ) {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = 18.dp,
+                                end = 18.dp,
+                                top = 14.dp,
+                                bottom = 18.dp,
+                            ),
+                        ) {
+                            item(key = "panel") {
+                                Column {
+                                    when (tab) {
+                                        EditorTab.ICONS -> IconsPanel(
+                                            draft = current,
+                                            iconPacks = iconPacks.map { it.label to it.packageName },
+                                            missingApps = missingApps,
+                                            updateDraft = updateDraft,
+                                        )
+                                        EditorTab.CLOCK -> ClockPanel(
+                                            draft = current,
+                                            updateDraft = updateDraft,
+                                        )
+                                        EditorTab.FONT -> FontPanel(
+                                            draft = current,
+                                            updateDraft = updateDraft,
+                                            onImport = { importFont.launch(arrayOf("*/*")) },
+                                        )
+                                        EditorTab.COLOR -> ColorPanel(
+                                            draft = current,
+                                            updateDraft = updateDraft,
+                                        )
+                                        EditorTab.MORE -> MorePanel(
+                                            draft = current,
+                                            updateDraft = updateDraft,
+                                        )
+                                        null -> Unit
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -336,8 +374,14 @@ private fun PhonePreview(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
-        val frameWidth = (maxWidth * 0.82f).coerceAtMost(330.dp)
-        val frameHeight = minOf(maxHeight, frameWidth * 2f)
+        // ~48.dp margins on both sides, phone-like aspect (reference capture).
+        val frameWidth = (maxWidth - 96.dp).coerceIn(240.dp, 400.dp)
+        val frameHeight = minOf(maxHeight, frameWidth * 2.08f)
+        // Scale the home UI down proportionally inside the frame (a 400.dp
+        // phone rendered into the frame), so clock/icons keep their size
+        // relative to the frame instead of staying anchored to the screen.
+        val baseDensity = LocalDensity.current
+        val uiScale = (frameWidth.value / 400f).coerceIn(0.7f, 1.15f)
         CatLauntaTheme(settings = draft) {
             val innerPalette = LocalLauncherPalette.current
             Box(
@@ -361,25 +405,32 @@ private fun PhonePreview(
                         .fillMaxSize()
                         .background(Color.Black.copy(alpha = draft.dim * 0.35f)),
                 )
-                Column(
-                    modifier = Modifier.padding(start = 20.dp, top = 22.dp, end = 14.dp),
+                CompositionLocalProvider(
+                    LocalDensity provides Density(
+                        baseDensity.density * uiScale,
+                        baseDensity.fontScale * uiScale,
+                    ),
                 ) {
-                    ClockHeader(
-                        settings = draft,
-                        onClockTap = {},
-                        onDateTap = {},
-                        onLongPress = {},
-                    )
-                    Spacer(Modifier.height(18.dp))
-                    previewApps.take(4).forEach { app ->
-                        AppRow(
-                            app = app,
-                            onClick = {},
-                            onLongClick = {},
-                            iconSize = (draft.iconSizeDp * 0.65f).dp,
-                            labelSize = 13.sp,
-                            verticalPadding = draft.appItemSpacingDp.dp,
+                    Column(
+                        modifier = Modifier.padding(start = 20.dp, top = 22.dp, end = 14.dp),
+                    ) {
+                        ClockHeader(
+                            settings = draft,
+                            onClockTap = {},
+                            onDateTap = {},
+                            onLongPress = {},
                         )
+                        Spacer(Modifier.height(18.dp))
+                        previewApps.take(14).forEach { app ->
+                            AppRow(
+                                app = app,
+                                onClick = {},
+                                onLongClick = {},
+                                iconSize = draft.iconSizeDp.dp,
+                                labelSize = 16.sp,
+                                verticalPadding = draft.appItemSpacingDp.dp,
+                            )
+                        }
                     }
                 }
                 Row(
