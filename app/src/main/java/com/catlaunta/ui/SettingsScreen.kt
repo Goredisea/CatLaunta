@@ -40,8 +40,6 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -399,35 +397,24 @@ fun SettingsScreen(
                                     },
                                 )
                             }
-                            item(key = "notification-access-status") {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 2.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(10.dp)
-                                            .background(
-                                                if (notificationAccess) palette.accent else palette.tertiary,
-                                                CircleShape,
-                                            ),
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    Text(
-                                        text = stringResource(
-                                            if (notificationAccess) {
-                                                R.string.settings_notification_access_on
-                                            } else {
-                                                R.string.settings_notification_access_off
-                                            },
-                                        ),
-                                        color = palette.text,
-                                        fontSize = 15.5.sp,
-                                    )
-                                }
-                            }
-                            item(key = "notification-access-button") {
-                                Button(
+                            item(key = "notification-access") {
+                                AdvancedRow(
+                                    title = stringResource(R.string.settings_notification_access_button),
+                                    subtitle = stringResource(
+                                        if (notificationAccess) {
+                                            R.string.settings_notification_access_on
+                                        } else {
+                                            R.string.settings_notification_access_off
+                                        },
+                                    ),
+                                    leading = { tint ->
+                                        Icon(
+                                            Icons.Filled.Notifications,
+                                            contentDescription = null,
+                                            tint = tint,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    },
                                     onClick = {
                                         runCatching {
                                             context.startActivity(
@@ -442,18 +429,7 @@ fun SettingsScreen(
                                             ).show()
                                         }
                                     },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = palette.accent,
-                                        contentColor = palette.sheet,
-                                    ),
-                                    shape = RoundedCornerShape(14.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.settings_notification_access_button),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
+                                )
                             }
                             item(key = "notification-access-hint") {
                                 Text(
