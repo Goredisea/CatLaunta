@@ -2,6 +2,7 @@ package com.catlaunta.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -20,13 +21,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,7 +46,6 @@ import com.catlaunta.model.SideRailMode
 import com.catlaunta.ui.theme.LocalLauncherFonts
 import com.catlaunta.ui.theme.LocalLauncherPalette
 import com.catlaunta.ui.theme.LocalLauncherShadow
-import kotlinx.coroutines.launch
 import kotlin.math.exp
 
 /** Top entry that scrolls back to favorites (home). */
@@ -101,6 +101,20 @@ fun SideRail(
     }
 }
 
+/**
+ * Scrub tracking state (Grace AlphabetRail model): pointer coordinates are
+ * written here by the gesture handler and read back inside graphicsLayer
+ * lambdas (draw phase), so fast finger movement never recomposes the rail.
+ */
+@Stable
+private class ScrubState {
+    var active by mutableStateOf(false)
+    var fingerY by mutableFloatStateOf(0f)
+    var inwardDistance by mutableFloatStateOf(0f)
+    var selectedIndex by mutableIntStateOf(0)
+    var drift by mutableFloatStateOf(0f)
+}
+
 @Composable
 private fun WaveRail(
     letters: List<String>,
@@ -136,20 +150,17 @@ private fun WaveRail(
         val railHeight = cell * entries.size
         val top = (maxHeight - railHeight) / 2
 
-        var active by remember { mutableStateOf(false) }
-        var activeIndex by remember { mutableIntStateOf(0) }
-        var fingerY by remember { mutableFloatStateOf(0f) }
-        var inwardPx by remember { mutableFloatStateOf(0f) }
+        val scrub = remember { ScrubState() }
 
         // Horizontal pull: springy while scrubbing, but on release it must
         // settle straight back to exactly 0 with a plain 120 ms tween — no
         // spring overshoot/rebound, no residual offset when idle.
         val pullAnim = remember { Animatable(0f) }
-        LaunchedEffect(active) {
-            if (active) {
+        LaunchedEffect(scrub.active) {
+            if (scrub.active) {
                 pullAnim.animateTo(
                     targetValue = 1f,
-                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 550f),
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 700f),
                 )
             } else {
                 pullAnim.animateTo(
@@ -158,57 +169,50 @@ private fun WaveRail(
                 )
             }
         }
-        // Same settle for the vertical joystick drift: tween back to 0.
-        val driftAnim = remember { Animatable(0f) }
-        val driftScope = rememberCoroutineScope()
-        LaunchedEffect(active) {
-            if (!active) {
-                driftAnim.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(durationMillis = 120),
-                )
-            }
-        }
-        val bubbleAnim by animateFloatAsState(
-            targetValue = if (active) 1f else 0f,
-            animationSpec = spring(dampingRatio = 0.72f, stiffness = 600f),
-            label = "waveBubble",
+        // Vertical drift (floating joystick): follows the finger instantly
+        // while scrubbing (snap), springs back to 0 on release.
+        val drift by animateFloatAsState(
+            targetValue = if (scrub.active) scrub.drift else 0f,
+            animationSpec = if (scrub.active) snap() else spring(dampingRatio = 0.8f, stiffness = 500f),
+            label = "alphabetDrift",
         )
 
         val cellPx = with(density) { cell.toPx() }
         val railHeightPx = with(density) { railHeight.toPx() }
         val topPx = with(density) { top.toPx() }
-        val waveRadiusPx = with(density) { 76.dp.toPx() }
-        val basePullPx = with(density) { 26.dp.toPx() }
+        // Contained wave, hugging the right edge: base 16.dp + extra pull
+        // capped at 6.dp = 22.dp max, gaussian radius 68.dp. The curve never
+        // reaches the center or covers app icons/names.
+        val waveRadiusPx = with(density) { 68.dp.toPx() }
+        val basePullPx = with(density) { 16.dp.toPx() }
         val stripWidthPx = with(density) { 48.dp.toPx() }
-        val extraPullPx = (inwardPx * 0.35f).coerceIn(0f, with(density) { 14.dp.toPx() })
+        val extraCapPx = with(density) { 6.dp.toPx() }
 
-        // Glyphs (visuals only; the touch strip below stays fixed).
+        // Glyphs (visuals only; the touch strip below stays fixed). Finger
+        // position is read inside graphicsLayer (draw phase), so scrubbing
+        // never recomposes the rail — only selection changes do.
         Column(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .offset(y = top)
                 .width(30.dp)
-                .graphicsLayer { translationY = driftAnim.value },
+                .graphicsLayer { translationY = drift },
         ) {
             entries.forEachIndexed { index, entry ->
-                val highlighted = if (active) {
-                    activeIndex == index
+                val highlighted = if (scrub.active) {
+                    scrub.selectedIndex == index
                 } else {
                     entry == (selectedLetter ?: RAIL_HOME)
                 }
-                val glyphCenter = topPx + driftAnim.value + (index + 0.5f) * cellPx
-                val distance = glyphCenter - (fingerY + driftAnim.value)
-                // Always evaluated (against the last finger position) so the
-                // 120 ms settle tween can glide the pull back to exactly 0
-                // on release instead of snapping; pullAnim is 0 when idle.
-                val gaussian = exp(-(distance * distance) / (2f * waveRadiusPx * waveRadiusPx))
                 Box(
                     modifier = Modifier
                         .size(width = 30.dp, height = cell)
                         .graphicsLayer {
+                            val distance = topPx + (index + 0.5f) * cellPx - scrub.fingerY
+                            val gaussian = exp(-(distance * distance) / (2f * waveRadiusPx * waveRadiusPx))
+                            val extraPull = (scrub.inwardDistance * 0.35f).coerceIn(0f, extraCapPx)
                             translationX = if (pullAnim.value == 0f) 0f else
-                                -(basePullPx + extraPullPx) * gaussian * pullAnim.value
+                                -(basePullPx + extraPull) * gaussian * pullAnim.value
                             val scale = if (highlighted) 1.25f else 1f
                             scaleX = scale
                             scaleY = scale
@@ -220,7 +224,7 @@ private fun WaveRail(
                             tint = palette.text.copy(
                                 alpha = when {
                                     highlighted -> 1f
-                                    active -> 0.5f
+                                    scrub.active -> 0.85f
                                     else -> 0.72f
                                 },
                             ),
@@ -231,7 +235,7 @@ private fun WaveRail(
                         color = palette.text.copy(
                             alpha = when {
                                 highlighted -> 1f
-                                active -> (0.72f + 0.28f * gaussian * pullAnim.value).coerceIn(0.72f, 1f)
+                                scrub.active -> 0.85f
                                 else -> 0.72f
                             },
                         ),
@@ -245,30 +249,28 @@ private fun WaveRail(
             }
         }
 
-        // Stay composed while the exit spring runs so the bubble fades and
-        // shrinks out on release instead of vanishing in the same frame the
-        // drawer switches back to the full catalog.
-        if (bubbleAnim > 0.001f) {
-            val bubbleCenter = (topPx + driftAnim.value + (activeIndex + 0.5f) * cellPx)
-                .coerceIn(
-                    topPx + driftAnim.value + cellPx / 2f,
-                    topPx + driftAnim.value + railHeightPx - cellPx / 2f,
-                )
-            val bubbleYDp = with(density) { (bubbleCenter - 22.dp.toPx()).toDp() }
+        // Bubble always composed (Grace model): alpha/scale ride the wave
+        // pull, Y is the finger's clamped position read in the draw phase —
+        // 1:1 tracking with zero lag, fading out with the pull on release.
+        run {
+            val bubbleHalfPx = with(density) { 22.dp.toPx() }
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .offset(x = (-38).dp, y = bubbleYDp)
+                    .offset(x = (-38).dp)
                     .size(44.dp)
                     .graphicsLayer {
-                        alpha = bubbleAnim.coerceIn(0f, 1f)
-                        val scale = 0.6f + bubbleAnim.coerceIn(0f, 1f) * 0.4f
+                        val extraPull = (scrub.inwardDistance * 0.35f).coerceIn(0f, extraCapPx)
+                        translationX = -(basePullPx + extraPull) * pullAnim.value
+                        val centerY = scrub.fingerY.coerceIn(cellPx / 2f, railHeightPx - cellPx / 2f)
+                        translationY = topPx + drift + centerY - bubbleHalfPx
+                        alpha = pullAnim.value.coerceIn(0f, 1f)
+                        val scale = 0.85f + pullAnim.value.coerceIn(0f, 1f) * 0.15f
                         scaleX = scale
                         scaleY = scale
-                        translationX = -(basePullPx + extraPullPx) * pullAnim.value
                     }
                     .background(
-                        if (entries[activeIndex] == RAIL_HOME) {
+                        if (entries[scrub.selectedIndex] == RAIL_HOME) {
                             androidx.compose.ui.graphics.Color(0xFFA89CE6)
                         } else {
                             palette.pinkAccent
@@ -277,16 +279,16 @@ private fun WaveRail(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                if (entries[activeIndex] == RAIL_HOME) {
+                if (entries[scrub.selectedIndex] == RAIL_HOME) {
                     StarOutlineGlyph(
                         tint = androidx.compose.ui.graphics.Color(0xFF1A1B26),
                         modifier = Modifier.size(22.dp),
                     )
                 } else Text(
-                    text = entries[activeIndex],
+                    text = entries[scrub.selectedIndex],
                     color = androidx.compose.ui.graphics.Color.White,
                     fontFamily = fonts.body,
-                    fontSize = if (entries[activeIndex] == RAIL_HOME) 16.sp else 15.sp,
+                    fontSize = if (entries[scrub.selectedIndex] == RAIL_HOME) 16.sp else 15.sp,
                     fontWeight = FontWeight.Bold,
                     style = TextStyle(shadow = LocalLauncherShadow.current),
                 )
@@ -313,9 +315,9 @@ private fun WaveRail(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var lastIndex = -1
-                        var driftState = driftAnim.value
                         var scrubbingNotified = false
-                        active = true
+                        scrub.drift = drift
+                        scrub.active = true
                         try {
                             var change = down
                             while (true) {
@@ -323,20 +325,20 @@ private fun WaveRail(
                                     change.consume()
                                     break
                                 }
+                                // 1:1 tracking: drift follows the finger
+                                // instantly (snap in the drift animation),
+                                // index/bubble read the drift-corrected Y
+                                // directly, wherever the finger wanders
+                                // horizontally once the scrub has started.
                                 val rawY = change.position.y
                                 val touchHeight = currentTouchHeightPx
-                                driftState = alphabetDriftAt(rawY, touchHeight, driftState, enabled = true)
-                                // snapTo is a restricted-suspend call inside
-                                // the gesture scope; hop via the composition
-                                // scope (main dispatcher preserves order).
-                                driftScope.launch { driftAnim.snapTo(driftState) }
-                                val effectiveY = (rawY - driftState).coerceIn(0f, touchHeight)
-                                fingerY = effectiveY
-                                inwardPx = (stripWidthPx - change.position.x).coerceAtLeast(0f)
-                                val index = alphabetIndexAt(effectiveY, touchHeight, currentEntries.size)
+                                scrub.drift = alphabetDriftAt(rawY, touchHeight, scrub.drift, enabled = true)
+                                scrub.fingerY = (rawY - scrub.drift).coerceIn(0f, touchHeight)
+                                scrub.inwardDistance = (stripWidthPx - change.position.x).coerceAtLeast(0f)
+                                val index = alphabetIndexAt(scrub.fingerY, touchHeight, currentEntries.size)
                                 if (index != lastIndex) {
                                     lastIndex = index
-                                    activeIndex = index
+                                    scrub.selectedIndex = index
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     currentOnSelect(currentEntries[index])
                                     // Notify scrubbing only after the first
@@ -354,12 +356,12 @@ private fun WaveRail(
                                 change = next
                             }
                         } finally {
-                            // Pull and drift settle back to 0 via the
-                            // LaunchedEffect(active) tweens above. inwardPx
-                            // is intentionally kept: resetting it here would
-                            // snap the extra pull mid-settle; the next touch
+                            // The horizontal pull settles back to 0 via the
+                            // LaunchedEffect(scrub.active) tween above. scrub.inwardDistance is
+                            // intentionally kept: resetting it here would snap
+                            // the extra pull mid-settle; the next touch
                             // overwrites it and it is inert while pull is 0.
-                            active = false
+                            scrub.active = false
                             currentOnScrubbingChanged(false)
                             currentOnScrubFinished()
                         }

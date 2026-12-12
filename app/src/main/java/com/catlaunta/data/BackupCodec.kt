@@ -140,7 +140,7 @@ object BackupCodec {
             fontScale = num("fontScale", d.fontScale),
             iconSizeDp = num("iconSizeDp", d.iconSizeDp),
             textColorPreset = enum("textColorPreset", d.textColorPreset, LauncherColorPreset.entries.toTypedArray()),
-            iconPackPackage = str("iconPackPackage")?.takeIf { it.isNotBlank() },
+            iconPackPackage = str("iconPackPackage")?.takeIf { it.isNotBlank() } ?: d.iconPackPackage,
             iconStyleMode = enum("iconStyleMode", d.iconStyleMode, IconStyleMode.entries.toTypedArray()),
             tintIconPack = bool("tintIconPack", d.tintIconPack),
             fontPreset = enum("fontPreset", d.fontPreset, FontPreset.entries.toTypedArray()),

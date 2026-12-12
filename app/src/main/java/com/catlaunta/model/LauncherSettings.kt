@@ -23,7 +23,7 @@ data class LauncherSettings(
     val fontScale: Float = 1f,
     val iconSizeDp: Float = 24f,
     val textColorPreset: LauncherColorPreset = LauncherColorPreset.CREAM,
-    val iconPackPackage: String? = null,
+    val iconPackPackage: String? = "com.donnnno.arcticons",
     val iconStyleMode: IconStyleMode = IconStyleMode.OUTLINE,
     val tintIconPack: Boolean = false,
     val fontPreset: FontPreset = FontPreset.PIXELIFY,

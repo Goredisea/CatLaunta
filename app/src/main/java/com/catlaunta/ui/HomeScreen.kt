@@ -192,14 +192,15 @@ fun HomeScreen(
     val swipeUpConfig = rememberUpdatedState(settings.swipeUpAction)
     val drawerOpenState = rememberUpdatedState(drawerOpen)
 
-    // The rail fades after 1.5s idle on Home (or always when Hide Alphabet
-    // is on), but reappears instantly while scrubbing or in the drawer. Its
-    // touch strip stays alive while faded, so touching the edge revives it.
+    // The rail fades 350 ms after release on Home (or always when Hide
+    // Alphabet is on), but reappears instantly while scrubbing or in the
+    // drawer. Its touch strip stays alive while faded, so touching the
+    // edge revives it.
     LaunchedEffect(scrubbing, drawerOpen) {
         if (scrubbing || drawerOpen) {
             railWarm = true
         } else {
-            delay(1500)
+            delay(350)
             railWarm = false
         }
     }
@@ -207,7 +208,7 @@ fun HomeScreen(
     val railAlpha by animateFloatAsState(
         targetValue = railTarget,
         animationSpec = androidx.compose.animation.core.tween(
-            durationMillis = if (railTarget == 1f) 120 else 350,
+            durationMillis = if (railTarget == 1f) 120 else 180,
             easing = androidx.compose.animation.core.FastOutSlowInEasing,
         ),
         label = "railVisibility",
@@ -854,7 +855,7 @@ private fun DrawerPage(
     val closeState = rememberUpdatedState(onCloseDrawer)
     val footerAlpha by animateFloatAsState(
         targetValue = if (scrubbing) 0f else 1f,
-        animationSpec = tween(if (scrubbing) 100 else 180),
+        animationSpec = tween(if (scrubbing) 100 else 140),
         label = "drawerFooterAlpha",
     )
 
@@ -918,7 +919,7 @@ private fun DrawerPage(
                             targetValue = if (hidden) 0f else 1f,
                             // Active letter snaps in mid-scrub; others fade
                             // out fast, and everything fades back on release.
-                            animationSpec = if (hidden) tween(100) else if (scrubbing) snap() else tween(180),
+                            animationSpec = if (hidden) tween(100) else if (scrubbing) snap() else tween(140),
                             label = "drawerSectionAlpha",
                         )
                         Box(modifier = Modifier.graphicsLayer { this.alpha = alpha }) {
@@ -933,7 +934,7 @@ private fun DrawerPage(
                             row.app.section != scrubSectionKey
                         val alpha by animateFloatAsState(
                             targetValue = if (hidden) 0f else 1f,
-                            animationSpec = if (hidden) tween(100) else if (scrubbing) snap() else tween(180),
+                            animationSpec = if (hidden) tween(100) else if (scrubbing) snap() else tween(140),
                             label = "drawerAppAlpha",
                         )
                         AppRow(
