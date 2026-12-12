@@ -88,6 +88,7 @@ import com.catlaunta.ui.components.FolderRow
 import com.catlaunta.ui.components.MediaPlayerBlock
 import com.catlaunta.ui.components.FavoritesHint
 import com.catlaunta.ui.components.LetterHeader
+import androidx.compose.ui.platform.LocalConfiguration
 import com.catlaunta.ui.components.RAIL_END
 import com.catlaunta.ui.components.RAIL_HOME
 import com.catlaunta.ui.components.SideRail
@@ -96,6 +97,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+
+/** Drawer veil alpha (measured from the Niagara reference, brief §3). */
+private const val DRAWER_SCRIM_ALPHA = 0.40f
 
 private sealed interface HomeRow {
     data class Favorite(val app: AppInfo) : HomeRow
@@ -275,6 +279,12 @@ fun HomeScreen(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val density = LocalDensity.current
     val sectionHighlightThreshold = with(density) { 132.dp.roundToPx() }
+    // Niagara puts the active group header at 28.6% of the height while
+    // scrubbing; a negative scroll offset leaves that air above the header
+    // (hidden rows stay hidden; on release they fade in right there).
+    val scrubHeaderOffsetPx = with(density) {
+        (LocalConfiguration.current.screenHeightDp * 0.205f).dp.roundToPx()
+    }
 
     val selectedSectionKey by remember(drawerRows, drawerListState, sectionHighlightThreshold) {
         derivedStateOf {
@@ -305,7 +315,7 @@ fun HomeScreen(
         }
     }
 
-    fun jumpToDrawer(sectionKey: String) {
+    fun jumpToDrawer(sectionKey: String, scrollOffsetPx: Int = 0) {
         if (sectionKey == RAIL_HOME) {
             onDrawerOpenChange(false)
             return
@@ -325,7 +335,7 @@ fun HomeScreen(
             // the top and late ones (W, X, #) keep their natural position
             // with no artificial space below. The pending position applies
             // on the next layout even if the drawer is still sliding in.
-            drawerListState.scrollToItem(target)
+            drawerListState.scrollToItem(target, scrollOffsetPx)
         }
     }
 
@@ -343,7 +353,7 @@ fun HomeScreen(
             return
         }
         scrubSectionKey = key
-        jumpToDrawer(key)
+        jumpToDrawer(key, scrollOffsetPx = -scrubHeaderOffsetPx)
     }
 
     val pullThreshold = with(density) { 96.dp.toPx() }
@@ -883,7 +893,7 @@ private fun DrawerPage(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color(0xFF0D1322).copy(alpha = 0.72f)),
+                .background(Color(0xFF0D1322).copy(alpha = DRAWER_SCRIM_ALPHA)),
         )
         LazyColumn(
             state = listState,
