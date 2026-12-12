@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -57,6 +56,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -87,6 +88,7 @@ import com.catlaunta.ui.components.FolderRow
 import com.catlaunta.ui.components.MediaPlayerBlock
 import com.catlaunta.ui.components.FavoritesHint
 import com.catlaunta.ui.components.LetterHeader
+import com.catlaunta.ui.components.RAIL_END
 import com.catlaunta.ui.components.RAIL_HOME
 import com.catlaunta.ui.components.SideRail
 import com.catlaunta.ui.theme.LocalLauncherPalette
@@ -192,15 +194,15 @@ fun HomeScreen(
     val swipeUpConfig = rememberUpdatedState(settings.swipeUpAction)
     val drawerOpenState = rememberUpdatedState(drawerOpen)
 
-    // The rail fades 350 ms after release on Home (or always when Hide
-    // Alphabet is on), but reappears instantly while scrubbing or in the
-    // drawer. Its touch strip stays alive while faded, so touching the
-    // edge revives it.
+    // The rail is gone ~300 ms after release on Home (120 ms hold + 180 ms
+    // fade; or always when Hide Alphabet is on), but reappears instantly
+    // while scrubbing or in the drawer. Its touch strip stays alive while
+    // faded, so touching the edge revives it.
     LaunchedEffect(scrubbing, drawerOpen) {
         if (scrubbing || drawerOpen) {
             railWarm = true
         } else {
-            delay(350)
+            delay(120)
             railWarm = false
         }
     }
@@ -308,7 +310,13 @@ fun HomeScreen(
             return
         }
         if (!drawerOpenState.value) onDrawerOpenChange(true)
-        val target = drawerSectionStarts[sectionKey] ?: return
+        // The final gear point lands on the Catlaunta footer section,
+        // which starts right after the last catalog row.
+        val target = if (sectionKey == RAIL_END) {
+            drawerRows.size
+        } else {
+            drawerSectionStarts[sectionKey] ?: return
+        }
         scrollJob?.cancel()
         scrollJob = scope.launch {
             if (!immediate) delay(30)
@@ -500,7 +508,8 @@ fun HomeScreen(
             }
         }
 
-        if (settings.showSearchFab) {
+        // Hidden while scrubbing the alphabet (Niagara clears the FAB too).
+        if (settings.showSearchFab && !scrubbing) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -540,6 +549,7 @@ fun HomeScreen(
                 railWarm = true
                 jumpToDrawer("cat:${category.name}")
             },
+            includeEnd = true,
             onScrubbingChanged = { isScrubbing ->
                 scrubbing = isScrubbing
                 if (!isScrubbing) scrubSectionKey = null
@@ -844,8 +854,9 @@ private fun DrawerPage(
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     // While the alphabet rail is being scrubbed the full catalog stays
-    // mounted and positioned; rows outside [scrubSectionKey] fade to
-    // alpha 0 (tween 100) and fade back in place on release (tween 180).
+    // mounted and positioned; rows outside [scrubSectionKey] are not placed
+    // (retainItemSpace, Grace model). On release they fade back in place
+    // with one shared clock (tween 140) while the last letter stays opaque.
     scrubbing: Boolean = false,
     scrubSectionKey: String? = null,
     pullGestures: NestedScrollConnection,
@@ -853,10 +864,14 @@ private fun DrawerPage(
     val density = LocalDensity.current
     val swipeRightThreshold = with(density) { 56.dp.toPx() }
     val closeState = rememberUpdatedState(onCloseDrawer)
-    val footerAlpha by animateFloatAsState(
-        targetValue = if (scrubbing) 0f else 1f,
-        animationSpec = tween(if (scrubbing) 100 else 140),
-        label = "drawerFooterAlpha",
+    var lastScrubSectionKey by remember { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.SideEffect {
+        if (scrubSectionKey != null) lastScrubSectionKey = scrubSectionKey
+    }
+    val releasedAlpha by animateFloatAsState(
+        targetValue = if (!scrubbing) 1f else 0f,
+        animationSpec = if (!scrubbing) tween(140) else androidx.compose.animation.core.snap(),
+        label = "drawerReleaseFade",
     )
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -913,16 +928,18 @@ private fun DrawerPage(
             ) { index ->
                 when (val row = rows[index]) {
                     is DrawerRow.Section -> {
-                        val hidden = scrubbing && scrubSectionKey != null &&
-                            row.sectionKey != scrubSectionKey
-                        val alpha by animateFloatAsState(
-                            targetValue = if (hidden) 0f else 1f,
-                            // Active letter snaps in mid-scrub; others fade
-                            // out fast, and everything fades back on release.
-                            animationSpec = if (hidden) tween(100) else if (scrubbing) snap() else tween(140),
-                            label = "drawerSectionAlpha",
-                        )
-                        Box(modifier = Modifier.graphicsLayer { this.alpha = alpha }) {
+                        val visible = !scrubbing || row.sectionKey == scrubSectionKey
+                        Box(
+                            modifier = Modifier
+                                .retainItemSpace(visible)
+                                .graphicsLayer {
+                                    alpha = if (!scrubbing && row.sectionKey != lastScrubSectionKey) {
+                                        releasedAlpha
+                                    } else {
+                                        1f
+                                    }
+                                },
+                        ) {
                             LetterHeader(
                                 letter = row.category?.let { categoryLabel(it) } ?: row.sectionKey,
                             )
@@ -930,13 +947,7 @@ private fun DrawerPage(
                     }
 
                     is DrawerRow.App -> {
-                        val hidden = scrubbing && scrubSectionKey != null &&
-                            row.app.section != scrubSectionKey
-                        val alpha by animateFloatAsState(
-                            targetValue = if (hidden) 0f else 1f,
-                            animationSpec = if (hidden) tween(100) else if (scrubbing) snap() else tween(140),
-                            label = "drawerAppAlpha",
-                        )
+                        val visible = !scrubbing || row.app.section == scrubSectionKey
                         AppRow(
                             app = row.app,
                             onClick = { onLaunch(row.app) },
@@ -947,13 +958,26 @@ private fun DrawerPage(
                             notificationPreview = notificationPreviews[row.app.packageName],
                             modifier = Modifier
                                 .animateItem()
-                                .graphicsLayer { this.alpha = alpha },
+                                .retainItemSpace(visible)
+                                .graphicsLayer {
+                                    alpha = if (!scrubbing && row.app.section != lastScrubSectionKey) {
+                                        releasedAlpha
+                                    } else {
+                                        1f
+                                    }
+                                },
                         )
                     }
                 }
             }
         item(key = "drawer-footer-label") {
-            Box(modifier = Modifier.graphicsLayer { alpha = footerAlpha }) {
+            Box(
+                modifier = Modifier
+                    .retainItemSpace(!scrubbing || scrubSectionKey == RAIL_END)
+                    .graphicsLayer {
+                        alpha = if (!scrubbing && lastScrubSectionKey != RAIL_END) releasedAlpha else 1f
+                    },
+            ) {
                 Text(
                     text = stringResource(R.string.app_name),
                     color = LocalLauncherPalette.current.tertiary,
@@ -963,7 +987,13 @@ private fun DrawerPage(
             }
         }
         item(key = "drawer-recent") {
-            Box(modifier = Modifier.graphicsLayer { alpha = footerAlpha }) {
+            Box(
+                modifier = Modifier
+                    .retainItemSpace(!scrubbing || scrubSectionKey == RAIL_END)
+                    .graphicsLayer {
+                        alpha = if (!scrubbing && lastScrubSectionKey != RAIL_END) releasedAlpha else 1f
+                    },
+            ) {
                 DrawerFooterRow(
                     label = stringResource(R.string.search_reason_recent),
                     onClick = onOpenSearch,
@@ -971,7 +1001,13 @@ private fun DrawerPage(
             }
         }
         item(key = "drawer-settings") {
-            Box(modifier = Modifier.graphicsLayer { alpha = footerAlpha }) {
+            Box(
+                modifier = Modifier
+                    .retainItemSpace(!scrubbing || scrubSectionKey == RAIL_END)
+                    .graphicsLayer {
+                        alpha = if (!scrubbing && lastScrubSectionKey != RAIL_END) releasedAlpha else 1f
+                    },
+            ) {
                 DrawerFooterRow(
                     label = stringResource(R.string.settings_title),
                     onClick = onOpenSettings,
@@ -1005,6 +1041,19 @@ private fun DrawerPage(
         )
     }
 }
+
+/**
+ * Grace model: an invisible row keeps its measured height (scroll geometry
+ * never changes, so the selected letter cannot move on release) but is not
+ * placed — no draw, no hit targets — and leaves the accessibility tree.
+ */
+private fun Modifier.retainItemSpace(visible: Boolean): Modifier =
+    then(if (visible) Modifier else Modifier.clearAndSetSemantics {}).layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) {
+            if (visible) placeable.placeRelative(0, 0)
+        }
+    }
 
 @Composable
 private fun categoryLabel(category: AppCategory): String = stringResource(

@@ -446,6 +446,31 @@ fun DragDotsGlyphIcon(tint: Color, modifier: Modifier = Modifier.size(20.dp)) {
 }
 
 @Composable
+fun GearGlyphIcon(tint: Color, modifier: Modifier = Modifier.size(22.dp)) {
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.10f
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val innerR = size.minDimension * 0.20f
+        val outerR = size.minDimension * 0.36f
+        val toothR = size.minDimension * 0.50f
+        for (i in 0 until 8) {
+            val angle = i * kotlin.math.PI.toFloat() / 4f
+            val dx = kotlin.math.cos(angle)
+            val dy = kotlin.math.sin(angle)
+            drawLine(
+                tint,
+                Offset(center.x + dx * innerR, center.y + dy * innerR),
+                Offset(center.x + dx * toothR, center.y + dy * toothR),
+                stroke,
+                StrokeCap.Round,
+            )
+        }
+        drawCircle(tint, outerR, center, style = Stroke(width = stroke))
+        drawCircle(tint, innerR * 0.55f, center)
+    }
+}
+
+@Composable
 fun MoreDotsGlyphIcon(tint: Color) {
     Canvas(Modifier.size(22.dp)) {
         val dotRadius = size.minDimension * 0.09f

@@ -51,6 +51,9 @@ import kotlin.math.exp
 /** Top entry that scrolls back to favorites (home). */
 const val RAIL_HOME = "★"
 
+/** Final rail point past the last letter: gear → end-of-list section. */
+const val RAIL_END = "end"
+
 /** Proportional scrub index over the full touch height (backup-v3 formula). */
 internal fun alphabetIndexAt(y: Float, height: Float, count: Int): Int {
     if (count <= 1 || height <= 0f) return 0
@@ -82,6 +85,7 @@ fun SideRail(
     modifier: Modifier = Modifier,
     onScrubbingChanged: (Boolean) -> Unit = {},
     onScrubFinished: () -> Unit = {},
+    includeEnd: Boolean = false,
 ) {
     when (mode) {
         SideRailMode.WAVE -> WaveRail(
@@ -91,6 +95,7 @@ fun SideRail(
             modifier = modifier,
             onScrubbingChanged = onScrubbingChanged,
             onScrubFinished = onScrubFinished,
+            includeEnd = includeEnd,
         )
         SideRailMode.CATEGORIES -> CategoryRail(
             selectedCategory = selectedCategory,
@@ -123,11 +128,15 @@ private fun WaveRail(
     modifier: Modifier = Modifier,
     onScrubbingChanged: (Boolean) -> Unit = {},
     onScrubFinished: () -> Unit = {},
+    includeEnd: Boolean = false,
 ) {
     val palette = LocalLauncherPalette.current
     val fonts = LocalLauncherFonts.current
-    val entries = remember(letters) {
-        listOf(RAIL_HOME, "#") + letters.filter { it != "#" }.distinct().sorted()
+    val entries = remember(letters, includeEnd) {
+        buildList {
+            addAll(listOf(RAIL_HOME, "#") + letters.filter { it != "#" }.distinct().sorted())
+            if (includeEnd) add(RAIL_END)
+        }
     }
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentOnScrubbingChanged by rememberUpdatedState(onScrubbingChanged)
@@ -180,13 +189,14 @@ private fun WaveRail(
         val cellPx = with(density) { cell.toPx() }
         val railHeightPx = with(density) { railHeight.toPx() }
         val topPx = with(density) { top.toPx() }
-        // Contained wave, hugging the right edge: base 16.dp + extra pull
-        // capped at 6.dp = 22.dp max, gaussian radius 68.dp. The curve never
-        // reaches the center or covers app icons/names.
-        val waveRadiusPx = with(density) { 68.dp.toPx() }
-        val basePullPx = with(density) { 16.dp.toPx() }
+        // Free elastic wave (Grace/Niagara): base pull 50.dp plus extra pull
+        // proportional to how far the finger drags in from the edge (x0.35,
+        // capped at another 50.dp), gaussian radius 82.dp. Letters stretch
+        // left following the finger without ever losing tracking.
+        val waveRadiusPx = with(density) { 82.dp.toPx() }
+        val basePullPx = with(density) { 50.dp.toPx() }
         val stripWidthPx = with(density) { 48.dp.toPx() }
-        val extraCapPx = with(density) { 6.dp.toPx() }
+        val extraCapPx = basePullPx
 
         // Glyphs (visuals only; the touch strip below stays fixed). Finger
         // position is read inside graphicsLayer (draw phase), so scrubbing
@@ -219,7 +229,18 @@ private fun WaveRail(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (entry == RAIL_HOME) {
+                    if (entry == RAIL_END) {
+                        GearGlyphIcon(
+                            tint = palette.text.copy(
+                                alpha = when {
+                                    highlighted -> 1f
+                                    scrub.active -> 0.85f
+                                    else -> 0.72f
+                                },
+                            ),
+                            modifier = Modifier.size(15.dp),
+                        )
+                    } else if (entry == RAIL_HOME) {
                         StarOutlineGlyph(
                             tint = palette.text.copy(
                                 alpha = when {
@@ -279,7 +300,12 @@ private fun WaveRail(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                if (entries[scrub.selectedIndex] == RAIL_HOME) {
+                if (entries[scrub.selectedIndex] == RAIL_END) {
+                    GearGlyphIcon(
+                        tint = androidx.compose.ui.graphics.Color(0xFF1A1B26),
+                        modifier = Modifier.size(22.dp),
+                    )
+                } else if (entries[scrub.selectedIndex] == RAIL_HOME) {
                     StarOutlineGlyph(
                         tint = androidx.compose.ui.graphics.Color(0xFF1A1B26),
                         modifier = Modifier.size(22.dp),
