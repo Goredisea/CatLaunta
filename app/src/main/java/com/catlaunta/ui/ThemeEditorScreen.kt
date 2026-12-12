@@ -276,8 +276,20 @@ fun ThemeEditorScreen(
 
                 androidx.compose.animation.AnimatedVisibility(
                     visible = tab != null,
-                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+                    enter = slideInVertically(
+                        animationSpec = androidx.compose.animation.core.spring(
+                            dampingRatio = 1f,
+                            stiffness = 520f,
+                        ),
+                        initialOffsetY = { it },
+                    ) + fadeIn(animationSpec = androidx.compose.animation.core.tween(180)),
+                    exit = slideOutVertically(
+                        animationSpec = androidx.compose.animation.core.spring(
+                            dampingRatio = 1f,
+                            stiffness = 520f,
+                        ),
+                        targetOffsetY = { it },
+                    ) + fadeOut(animationSpec = androidx.compose.animation.core.tween(140)),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
