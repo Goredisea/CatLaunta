@@ -223,7 +223,15 @@ fun SearchOverlay(
                         .heightIn(min = 52.dp)
                         .focusRequester(focusRequester),
                     decorationBox = { innerTextField ->
-                        Box {
+                        // Centered on the pill's 52.dp height: without an
+                        // explicit alignment the hint/text sit at the top
+                        // of the field box, visibly above the pill center.
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
                             if (query.isEmpty()) {
                                 Text(
                                     text = stringResource(R.string.search_hint),
