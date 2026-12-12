@@ -32,8 +32,10 @@ Instala el APK sobre la versión anterior; no necesitas desinstalar.
 Requisitos: JDK 17 y Android SDK 35.
 
 ```bash
-./gradlew assembleDebug testDebugUnitTest
+./gradlew assembleRelease testDebugUnitTest
 ```
+
+La build `release` (con R8) es la recomendada para uso diario: en un launcher, la versión debug de Compose penaliza el arranque y la fluidez.
 
 ## Licencia
 
