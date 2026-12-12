@@ -76,6 +76,7 @@ import com.catlaunta.model.GestureAction
 import com.catlaunta.model.SideRailMode
 import java.io.File
 import com.catlaunta.R
+import com.catlaunta.ui.components.EyeGlyphIcon
 import com.catlaunta.ui.components.MoreDotsGlyphIcon
 import com.catlaunta.ui.components.PaletteGlyphIcon
 import com.catlaunta.ui.components.GestureGlyphIcon
@@ -88,7 +89,7 @@ import kotlinx.coroutines.launch
 private enum class SettingsDestination {
     HUB,
     THEMES,
-    FAVORITES,
+    HIDDEN,
     NOTIFICATIONS,
     GESTURES,
     ADVANCED,
@@ -259,8 +260,8 @@ fun SettingsScreen(
                 } else {
                     SubHeader(
                         title = when (destination) {
-                            SettingsDestination.FAVORITES ->
-                                stringResource(R.string.settings_favorites_apps)
+                            SettingsDestination.HIDDEN ->
+                                stringResource(R.string.settings_hidden_apps)
                             SettingsDestination.NOTIFICATIONS ->
                                 stringResource(R.string.settings_notifications_media)
                             SettingsDestination.GESTURES ->
@@ -292,8 +293,20 @@ fun SettingsScreen(
                                     leading = { tint -> Icon(Icons.Filled.Star, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp)) },
                                     title = stringResource(R.string.settings_favorites_apps),
                                     subtitle = stringResource(R.string.settings_favorites_apps_subtitle),
-                                    onClick = { destination = SettingsDestination.FAVORITES },
+                                    // Direct access: opens the Your favorites
+                                    // editor with no intermediate screen.
+                                    onClick = { editingFavorites = true },
                                 )
+                            }
+                            if (hiddenApps.isNotEmpty()) {
+                                item(key = "cat-hidden") {
+                                    CategoryRow(
+                                        leading = { tint -> EyeGlyphIcon(tint) },
+                                        title = stringResource(R.string.settings_hidden_apps),
+                                        subtitle = stringResource(R.string.folder_apps_count, hiddenApps.size),
+                                        onClick = { destination = SettingsDestination.HIDDEN },
+                                    )
+                                }
                             }
                             item(key = "cat-notifications") {
                                 CategoryRow(
@@ -321,24 +334,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        SettingsDestination.FAVORITES -> {
-                            item(key = "edit-favorites") {
-                                Button(
-                                    onClick = { editingFavorites = true },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = palette.accent,
-                                        contentColor = palette.sheet,
-                                    ),
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.padding(top = 10.dp, bottom = 8.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.menu_favorites),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                            }
+                        SettingsDestination.HIDDEN -> {
                             if (hiddenApps.isEmpty()) {
                                 item(key = "hidden-empty") {
                                     Text(
@@ -534,35 +530,17 @@ fun SettingsScreen(
                                     )
                                 }
                             }
-                            item(key = "gestures-accessibility-status") {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 2.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(10.dp)
-                                            .background(
-                                                if (accessibilityAccess) palette.accent else palette.tertiary,
-                                                CircleShape,
-                                            ),
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    Text(
-                                        text = stringResource(
-                                            if (accessibilityAccess) {
-                                                R.string.lock_access_on
-                                            } else {
-                                                R.string.lock_access_off
-                                            },
-                                        ),
-                                        color = palette.text,
-                                        fontSize = 15.5.sp,
-                                    )
-                                }
-                            }
-                            item(key = "gestures-accessibility-button") {
-                                Button(
+                            item(key = "gestures-accessibility") {
+                                AdvancedRow(
+                                    title = stringResource(R.string.lock_access_button),
+                                    subtitle = stringResource(
+                                        if (accessibilityAccess) {
+                                            R.string.lock_access_on
+                                        } else {
+                                            R.string.lock_access_off
+                                        },
+                                    ),
+                                    leading = { tint -> EyeGlyphIcon(tint) },
                                     onClick = {
                                         runCatching {
                                             context.startActivity(
@@ -573,18 +551,7 @@ fun SettingsScreen(
                                             Toast.makeText(context, "Accessibility settings unavailable", Toast.LENGTH_SHORT).show()
                                         }
                                     },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = palette.accent,
-                                        contentColor = palette.sheet,
-                                    ),
-                                    shape = RoundedCornerShape(14.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.lock_access_button),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
+                                )
                             }
                             item(key = "gestures-accessibility-hint") {
                                 Text(
