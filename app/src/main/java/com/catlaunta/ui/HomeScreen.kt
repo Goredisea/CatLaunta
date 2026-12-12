@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -290,7 +291,11 @@ fun HomeScreen(
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val density = LocalDensity.current
-    val sectionTopOffset = with(density) { (statusTop + 8.dp).roundToPx() }
+    // Two app-row heights in px: the active letter header sits at row 2
+    // (with air above) both while scrubbing and after release.
+    val twoRowsPx = with(density) {
+        ((settings.iconSizeDp + settings.appItemSpacingDp * 2f) * 2f).dp.roundToPx()
+    }
     val sectionHighlightThreshold = with(density) { 132.dp.roundToPx() }
 
     val selectedSectionKey by remember(drawerRows, drawerListState, sectionHighlightThreshold) {
@@ -332,9 +337,9 @@ fun HomeScreen(
         scrollJob?.cancel()
         scrollJob = scope.launch {
             delay(30)
-            // Negative offset lands the header ~2 rows below the top, with
-            // the tail of the previous section still visible above it.
-            drawerListState.scrollToItem(target, scrollOffset = -sectionTopOffset)
+            // -twoRowsPx: the header lands at row 2 (air above), exactly
+            // where the isolated scrub view (2 top spacers) had it.
+            drawerListState.scrollToItem(target, scrollOffset = -twoRowsPx)
         }
     }
 
@@ -354,12 +359,12 @@ fun HomeScreen(
         if (!drawerOpenState.value) onDrawerOpenChange(true)
     }
 
-    // New scrub gesture: the isolated letter view starts at its header with
-    // the same -sectionTopOffset as the released full list, so the header
-    // sits ~2 rows below the top in both views, at the exact same place.
+    // New scrub gesture: the isolated letter view starts with 2 spacer rows
+    // (see DrawerPage), putting its header at index 2 — the same place the
+    // released full list puts it (-twoRowsPx), so the header does not jump.
     LaunchedEffect(scrubbing) {
         if (scrubbing) {
-            scrubListState.scrollToItem(0, scrollOffset = -sectionTopOffset)
+            scrubListState.scrollToItem(0)
         }
     }
 
@@ -375,9 +380,9 @@ fun HomeScreen(
                 val target = drawerSectionStarts[key]
                 scrubSectionKey = null
                 if (target != null) {
-                    // Negative offset lands the header ~2 rows below the top, with
-            // the tail of the previous section still visible above it.
-            drawerListState.scrollToItem(target, scrollOffset = -sectionTopOffset)
+                    // -twoRowsPx: the header lands at row 2 (air above), exactly
+            // where the isolated scrub view (2 top spacers) had it.
+            drawerListState.scrollToItem(target, scrollOffset = -twoRowsPx)
                 }
             }
         }
@@ -598,7 +603,7 @@ fun HomeScreen(
                     if (target != null) {
                         scope.launch {
                             runCatching {
-                                drawerListState.scrollToItem(target, scrollOffset = -sectionTopOffset)
+                                drawerListState.scrollToItem(target, scrollOffset = -twoRowsPx)
                             }
                         }
                     }
@@ -904,13 +909,15 @@ private fun DrawerPage(
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     // True while the alphabet rail is being scrubbed: [rows] then holds only
-    // the active letter's header + apps, on a list state parked at item 0,
-    // and the Recent/Settings footer is hidden.
+    // the active letter's header + apps (preceded by 2 spacer rows so the
+    // header sits at index 2, same place as on release), and the
+    // Recent/Settings footer is hidden.
     isolated: Boolean = false,
     pullGestures: NestedScrollConnection,
 ) {
     val density = LocalDensity.current
     val swipeRightThreshold = with(density) { 56.dp.toPx() }
+    val appRowHeightDp = (settings.iconSizeDp + settings.appItemSpacingDp * 2f).dp
     val closeState = rememberUpdatedState(onCloseDrawer)
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -950,6 +957,16 @@ private fun DrawerPage(
             ),
             verticalArrangement = Arrangement.Top,
         ) {
+            if (isolated) {
+                // Two rows of air above the header: index 2 while scrubbing,
+                // matching scrollOffset = -twoRowsPx on release.
+                item(key = "scrub-top-spacer-1", contentType = "drawer-spacer") {
+                    Spacer(Modifier.height(appRowHeightDp))
+                }
+                item(key = "scrub-top-spacer-2", contentType = "drawer-spacer") {
+                    Spacer(Modifier.height(appRowHeightDp))
+                }
+            }
             items(
                 count = rows.size,
                 key = { index ->
