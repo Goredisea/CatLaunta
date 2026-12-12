@@ -37,4 +37,4 @@ Requisitos: JDK 17 y Android SDK 35.
 
 ## Licencia
 
-Todos los derechos reservados.
+MIT — consulta el archivo [LICENSE](LICENSE). El código y los archivos del repositorio son abiertos.
