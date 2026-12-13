@@ -200,6 +200,8 @@
     <string name="settings_dark_theme_sub">Always Enabled · Pitch-Black Theme</string>
     <string name="settings_hide_statusbar">Hide Status Bar</string>
     <string name="settings_hide_statusbar_sub">Hidden until you swipe from the top</string>
+    <string name="settings_lock_wallpaper">Lock wallpaper orientation</string>
+    <string name="settings_lock_wallpaper_sub">Keep the wallpaper fixed in portrait when the screen rotates</string>
     <string name="settings_hide_alphabet">Hide Alphabet</string>
     <string name="settings_hide_alphabet_sub">Still visible in your all apps list</string>
     <string name="settings_hide_names">Hide Names of Favorites</string>

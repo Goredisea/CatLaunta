@@ -361,6 +361,7 @@ class SettingsRepository(context: Context) {
                 ?: defaults.sideRailMode,
             showMediaWidget = this[SHOW_MEDIA_WIDGET_KEY] ?: defaults.showMediaWidget,
             hideStatusBar = this[HIDE_STATUS_BAR_KEY] ?: defaults.hideStatusBar,
+            lockWallpaperOrientation = this[LOCK_WALLPAPER_KEY] ?: defaults.lockWallpaperOrientation,
             hideAlphabet = this[HIDE_ALPHABET_KEY] ?: defaults.hideAlphabet,
             hideFavoriteNames = this[HIDE_FAVORITE_NAMES_KEY] ?: defaults.hideFavoriteNames,
             clockTopOffsetDp = (this[CLOCK_TOP_OFFSET_KEY] ?: defaults.clockTopOffsetDp).coerceIn(-40f, 240f),
@@ -412,6 +413,7 @@ class SettingsRepository(context: Context) {
         this[SIDE_RAIL_MODE_KEY] = settings.sideRailMode.name
         this[SHOW_MEDIA_WIDGET_KEY] = settings.showMediaWidget
         this[HIDE_STATUS_BAR_KEY] = settings.hideStatusBar
+        this[LOCK_WALLPAPER_KEY] = settings.lockWallpaperOrientation
         this[HIDE_ALPHABET_KEY] = settings.hideAlphabet
         this[HIDE_FAVORITE_NAMES_KEY] = settings.hideFavoriteNames
         this[CLOCK_TOP_OFFSET_KEY] = settings.clockTopOffsetDp.coerceIn(-40f, 240f)
@@ -475,6 +477,7 @@ class SettingsRepository(context: Context) {
         val DOUBLE_TAP_KEY = stringPreferencesKey("gestureDoubleTap")
         val SIDE_RAIL_MODE_KEY = stringPreferencesKey("sideRailMode")
         val HIDE_STATUS_BAR_KEY = booleanPreferencesKey("hideStatusBar")
+        val LOCK_WALLPAPER_KEY = booleanPreferencesKey("lockWallpaperOrientation")
         val HIDE_ALPHABET_KEY = booleanPreferencesKey("hideAlphabet")
         val HIDE_FAVORITE_NAMES_KEY = booleanPreferencesKey("hideFavoriteNames")
         val CLOCK_TOP_OFFSET_KEY = floatPreferencesKey("clockTopOffsetDp")

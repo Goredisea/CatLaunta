@@ -1324,6 +1324,13 @@ private fun MorePanel(
         onToggle = { updateDraft { it.copy(hideAlphabet = !it.hideAlphabet) } },
     )
     PanelSwitch(
+        title = stringResource(R.string.settings_lock_wallpaper),
+        subtitle = stringResource(R.string.settings_lock_wallpaper_sub),
+        checked = draft.lockWallpaperOrientation,
+        leading = { tint -> MountainGlyphIcon(tint) },
+        onToggle = { updateDraft { it.copy(lockWallpaperOrientation = !it.lockWallpaperOrientation) } },
+    )
+    PanelSwitch(
         title = stringResource(R.string.settings_hide_names),
         subtitle = stringResource(R.string.settings_hide_names_sub),
         checked = draft.hideFavoriteNames,

@@ -31,6 +31,8 @@ data class LauncherSettings(
     val customFontDisplayName: String? = null,
     val dim: Float = 1f,
     val hideStatusBar: Boolean = false,
+    /** Portrait-locks the launcher so the wallpaper never rotates. */
+    val lockWallpaperOrientation: Boolean = false,
     val hideAlphabet: Boolean = false,
     val hideFavoriteNames: Boolean = false,
     val clockTopOffsetDp: Float = 185.6f,
