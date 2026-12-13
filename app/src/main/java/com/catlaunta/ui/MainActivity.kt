@@ -2,7 +2,6 @@ package com.catlaunta.ui
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -60,13 +59,6 @@ class MainActivity : ComponentActivity() {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val view = LocalView.current
             SideEffect {
-                // Optional portrait lock: the wallpaper (and launcher) stays
-                // in the fixed vertical orientation when the device rotates.
-                requestedOrientation = if (settings.lockWallpaperOrientation) {
-                    ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                } else {
-                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                }
                 val controller = WindowCompat.getInsetsController(window, view)
                 if (settings.hideStatusBar) {
                     controller.systemBarsBehavior =

@@ -1,7 +1,10 @@
 package com.catlaunta.ui
 
+import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
@@ -23,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
@@ -38,6 +42,8 @@ import com.catlaunta.ui.components.PopupTarget
 import com.catlaunta.data.ShortcutUi
 import com.catlaunta.ui.components.WidgetMenuSheet
 import com.catlaunta.ui.theme.LocalLauncherPalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Root of the launcher. Home, search, favorites editor and the two bottom
@@ -192,6 +198,11 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        // Optional fixed wallpaper: drawn by the app itself (upright on
+        // screen in any orientation) instead of the rotating system layer.
+        if (settings.lockWallpaperOrientation) {
+            LockedWallpaper()
+        }
         ScrimBackground(settings)
 
         // Home stays mounted underneath the editors so returning (back
@@ -404,6 +415,40 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
             )
         }
     }
+}
+
+/**
+ * Optional fixed wallpaper: the current system wallpaper drawn by the app,
+ * filling the screen upright in every orientation. Unlike the system layer
+ * (which rotates with the device), it never turns sideways when the phone
+ * is rotated — the image stays in its fixed vertical position on screen.
+ * Only the wallpaper is locked; the launcher UI itself still rotates.
+ */
+@Composable
+private fun LockedWallpaper() {
+    val context = LocalContext.current
+    var bitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    LaunchedEffect(Unit) {
+        bitmap = withContext(Dispatchers.IO) {
+            runCatching {
+                val drawable = WallpaperManager.getInstance(context).drawable ?: return@runCatching null
+                val width = drawable.intrinsicWidth.coerceAtLeast(1)
+                val height = drawable.intrinsicHeight.coerceAtLeast(1)
+                val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bmp)
+                drawable.setBounds(0, 0, width, height)
+                drawable.draw(canvas)
+                bmp.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    val image = bitmap ?: return
+    Image(
+        bitmap = image,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 /**
