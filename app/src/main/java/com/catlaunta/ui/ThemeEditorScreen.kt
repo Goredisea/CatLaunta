@@ -59,7 +59,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -124,11 +124,11 @@ fun ThemeEditorScreen(
 ) {
     val context = LocalContext.current
     val palette = LocalLauncherPalette.current
-    val apps by viewModel.apps.collectAsState()
-    val favoriteApps by viewModel.favoriteApps.collectAsState()
-    val favoriteNames by viewModel.favoritePackageNames.collectAsState()
-    val previewApps by viewModel.previewApps.collectAsState()
-    val iconPacks by viewModel.iconPacks.collectAsState()
+    val apps by viewModel.apps.collectAsStateWithLifecycle()
+    val favoriteApps by viewModel.favoriteApps.collectAsStateWithLifecycle()
+    val favoriteNames by viewModel.favoritePackageNames.collectAsStateWithLifecycle()
+    val previewApps by viewModel.previewApps.collectAsStateWithLifecycle()
+    val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
 
     var draft by remember { mutableStateOf<LauncherSettings?>(null) }
     // Opens on the full preview (reference capture); a tab opens its panel

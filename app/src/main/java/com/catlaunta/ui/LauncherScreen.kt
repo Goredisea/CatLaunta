@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,24 +47,24 @@ import com.catlaunta.ui.theme.LocalLauncherPalette
 fun LauncherScreen(viewModel: LauncherViewModel) {
     val context = LocalContext.current
 
-    val apps by viewModel.apps.collectAsState()
-    val favoriteApps by viewModel.favoriteApps.collectAsState()
-    val favoriteNames by viewModel.favoritePackageNames.collectAsState()
-    val hiddenNames by viewModel.hiddenPackageNames.collectAsState()
-    val settings by viewModel.settings.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
-    val homeResetTick by viewModel.homeResetTick.collectAsState()
-    val mediaState by viewModel.mediaState.collectAsState()
-    val notificationPreviews by viewModel.notificationPreviews.collectAsState()
-    val notificationDetails by viewModel.notificationDetails.collectAsState()
-    val folders by viewModel.appFolders.collectAsState()
-    val aliases by viewModel.appAliases.collectAsState()
-    val categoryOverrides by viewModel.appCategoryOverrides.collectAsState()
-    val musicApps by viewModel.musicApps.collectAsState()
-    val popupHiddenRows by viewModel.popupHiddenRows.collectAsState()
-    val appIconOverrides by viewModel.appIconOverrides.collectAsState()
-    val searchRecent by viewModel.searchRecent.collectAsState()
-    val searchCounts by viewModel.searchCounts.collectAsState()
+    val apps by viewModel.apps.collectAsStateWithLifecycle()
+    val favoriteApps by viewModel.favoriteApps.collectAsStateWithLifecycle()
+    val favoriteNames by viewModel.favoritePackageNames.collectAsStateWithLifecycle()
+    val hiddenNames by viewModel.hiddenPackageNames.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val homeResetTick by viewModel.homeResetTick.collectAsStateWithLifecycle()
+    val mediaState by viewModel.mediaState.collectAsStateWithLifecycle()
+    val notificationPreviews by viewModel.notificationPreviews.collectAsStateWithLifecycle()
+    val notificationDetails by viewModel.notificationDetails.collectAsStateWithLifecycle()
+    val folders by viewModel.appFolders.collectAsStateWithLifecycle()
+    val aliases by viewModel.appAliases.collectAsStateWithLifecycle()
+    val categoryOverrides by viewModel.appCategoryOverrides.collectAsStateWithLifecycle()
+    val musicApps by viewModel.musicApps.collectAsStateWithLifecycle()
+    val popupHiddenRows by viewModel.popupHiddenRows.collectAsStateWithLifecycle()
+    val appIconOverrides by viewModel.appIconOverrides.collectAsStateWithLifecycle()
+    val searchRecent by viewModel.searchRecent.collectAsStateWithLifecycle()
+    val searchCounts by viewModel.searchCounts.collectAsStateWithLifecycle()
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {

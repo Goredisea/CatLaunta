@@ -6,7 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.ViewModelProvider
 import com.catlaunta.data.AppRepository
@@ -36,7 +36,7 @@ class SettingsActivity : ComponentActivity() {
         val viewModel = ViewModelProvider(this, factory)[LauncherViewModel::class.java]
 
         setContent {
-            val settings by viewModel.settings.collectAsState()
+            val settings by viewModel.settings.collectAsStateWithLifecycle()
             CatLauntaTheme(settings = settings) {
                 SettingsScreen(
                     viewModel = viewModel,

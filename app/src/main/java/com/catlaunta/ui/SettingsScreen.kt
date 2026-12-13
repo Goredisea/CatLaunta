@@ -48,7 +48,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -108,13 +108,13 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val palette = LocalLauncherPalette.current
-    val settings by viewModel.settings.collectAsState()
-    val apps by viewModel.apps.collectAsState()
-    val favoriteApps by viewModel.favoriteApps.collectAsState()
-    val notificationAccess by viewModel.notificationAccessEnabled.collectAsState()
-    val accessibilityAccess by viewModel.accessibilityEnabled.collectAsState()
-    val hiddenNames by viewModel.hiddenPackageNames.collectAsState()
-    val searchCounts by viewModel.searchCounts.collectAsState()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val apps by viewModel.apps.collectAsStateWithLifecycle()
+    val favoriteApps by viewModel.favoriteApps.collectAsStateWithLifecycle()
+    val notificationAccess by viewModel.notificationAccessEnabled.collectAsStateWithLifecycle()
+    val accessibilityAccess by viewModel.accessibilityEnabled.collectAsStateWithLifecycle()
+    val hiddenNames by viewModel.hiddenPackageNames.collectAsStateWithLifecycle()
+    val searchCounts by viewModel.searchCounts.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val exportBackupLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
