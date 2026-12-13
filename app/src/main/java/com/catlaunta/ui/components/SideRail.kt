@@ -119,6 +119,7 @@ fun SideRail(
     onScrubbingChanged: (Boolean) -> Unit = {},
     onScrubFinished: () -> Unit = {},
     includeEnd: Boolean = false,
+    onScrubProgress: (Float) -> Unit = {},
 ) {
     when (mode) {
         SideRailMode.WAVE -> WaveRail(
@@ -129,6 +130,7 @@ fun SideRail(
             onScrubbingChanged = onScrubbingChanged,
             onScrubFinished = onScrubFinished,
             includeEnd = includeEnd,
+            onScrubProgress = onScrubProgress,
         )
         SideRailMode.CATEGORIES -> CategoryRail(
             selectedCategory = selectedCategory,
@@ -164,6 +166,7 @@ private fun WaveRail(
     onScrubbingChanged: (Boolean) -> Unit = {},
     onScrubFinished: () -> Unit = {},
     includeEnd: Boolean = false,
+    onScrubProgress: (Float) -> Unit = {},
 ) {
     val palette = LocalLauncherPalette.current
     val fonts = LocalLauncherFonts.current
@@ -174,6 +177,7 @@ private fun WaveRail(
         }
     }
     val currentOnSelect by rememberUpdatedState(onSelect)
+    val currentOnScrubProgress by rememberUpdatedState(onScrubProgress)
     val currentOnScrubbingChanged by rememberUpdatedState(onScrubbingChanged)
     val currentOnScrubFinished by rememberUpdatedState(onScrubFinished)
     val haptics = LocalHapticFeedback.current
@@ -340,6 +344,7 @@ private fun WaveRail(
 
                                 scrub.drift = railShiftAt(y, top, cellNow, n, scrub.drift)
                                 scrub.fingerY = y
+                                currentOnScrubProgress(if (h > 0f) (y / h).coerceIn(0f, 1f) else 0f)
                                 scrub.amp = railBendAmplitude(
                                     fingerX = change.position.x,
                                     restX = restXPx,

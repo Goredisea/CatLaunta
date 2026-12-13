@@ -14,6 +14,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -48,12 +49,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -96,6 +98,7 @@ import com.catlaunta.ui.components.RAIL_HOME
 import com.catlaunta.ui.components.SideRail
 import com.catlaunta.ui.theme.LocalLauncherPalette
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -186,9 +189,14 @@ fun HomeScreen(
     val homeListState = rememberLazyListState()
     val drawerListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    var scrollJob by remember { mutableStateOf<Job?>(null) }
+    // Coalesced scroll requests: the latest target wins and DrawerPage
+    // applies it on the next layout — no coroutine-per-letter churn while
+    // scrubbing fast (that queue was the refresh lag).
+    val pendingScrollTarget = remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var scrubbing by remember { mutableStateOf(false) }
     var scrubSectionKey by remember { mutableStateOf<String?>(null) }
+    var scrubAnchored by remember { mutableStateOf(false) }
+    val scrubFraction = remember { mutableFloatStateOf(0f) }
     var railWarm by remember { mutableStateOf(true) }
 
     val executeGestureState = rememberUpdatedState { action: GestureAction ->
@@ -367,15 +375,11 @@ fun HomeScreen(
         // An explicit jump (scrub letter / category tap) wins over the
         // remembered restore for this session.
         drawerScrollRestored = true
-        scrollJob?.cancel()
-        scrollJob = scope.launch {
-            // Grace model: instant positioning in the one full catalog list.
-            // LazyList clamps at the content end, so early letters land at
-            // the top and late ones (W, X, #) keep their natural position
-            // with no artificial space below. The pending position applies
-            // on the next layout even if the drawer is still sliding in.
-            drawerListState.scrollToItem(target, scrollOffsetPx)
-        }
+        // Grace model: instant positioning in the one full catalog list.
+        // LazyList clamps at the content end, so early letters land at the
+        // top and late ones (W, X, #) keep their natural position with no
+        // artificial space below. Coalesced through pendingScrollTarget.
+        pendingScrollTarget.value = target to scrollOffsetPx
     }
 
     /**
@@ -392,8 +396,14 @@ fun HomeScreen(
             return
         }
         scrubSectionKey = key
-        drawerScrollRestored = true
-        jumpToDrawer(key, scrollOffsetPx = -scrubHeaderOffsetPx)
+        // First letter of a scrub anchors the list at that section; after
+        // that DrawerPage glides it by finger deltas (no far jumps).
+        if (!scrubAnchored) {
+            scrubAnchored = true
+            drawerScrollRestored = true
+            jumpToDrawer(key, scrollOffsetPx = -scrubHeaderOffsetPx)
+        }
+        if (!drawerOpenState.value) onDrawerOpenChange(true)
     }
 
     val pullThreshold = with(density) { 96.dp.toPx() }
@@ -521,6 +531,8 @@ fun HomeScreen(
                     onCloseDrawer = { onDrawerOpenChange(false) },
                     scrubbing = scrubbing,
                     scrubSectionKey = scrubSectionKey,
+                    scrubFraction = scrubFraction,
+                    pendingScrollTarget = pendingScrollTarget,
                     pullGestures = drawerPullGestures,
                     onOpenSearch = onOpenSearch,
                     onOpenSettings = onOpenSettings,
@@ -608,8 +620,13 @@ fun HomeScreen(
             includeEnd = true,
             onScrubbingChanged = { isScrubbing ->
                 scrubbing = isScrubbing
-                if (!isScrubbing) scrubSectionKey = null
+                if (isScrubbing) {
+                    scrubAnchored = false
+                } else {
+                    scrubSectionKey = null
+                }
             },
+            onScrubProgress = { scrubFraction.floatValue = it },
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .graphicsLayer { alpha = railAlpha; translationX = (1f - railAlpha) * railShiftPx }
@@ -924,6 +941,8 @@ private fun DrawerPage(
     // with one shared clock (tween 140) while the last letter stays opaque.
     scrubbing: Boolean = false,
     scrubSectionKey: String? = null,
+    scrubFraction: MutableFloatState = mutableFloatStateOf(0f),
+    pendingScrollTarget: MutableState<Pair<Int, Int>?> = mutableStateOf(null),
     pullGestures: NestedScrollConnection,
 ) {
     val density = LocalDensity.current
@@ -938,6 +957,65 @@ private fun DrawerPage(
         animationSpec = if (!scrubbing) tween(140) else androidx.compose.animation.core.snap(),
         label = "drawerReleaseFade",
     )
+
+    // Content heights for proportional delta scrolling (deterministic from
+    // settings): header 16.sp+24.dp; rows icon+2*spacing vs label content.
+    val itemHeightsPx = remember(rows, settings.iconSizeDp, settings.appItemSpacingDp, notificationPreviews) {
+        val headerPx = with(density) { 16.sp.toPx() + 24.dp.toPx() }
+        val rowMinPx = with(density) { (settings.iconSizeDp + settings.appItemSpacingDp * 2f).dp.toPx() }
+        val labelPx = with(density) { (16f * 1.25f).sp.toPx() }
+        val subtitlePx = with(density) { 16.sp.toPx() + 2.dp.toPx() }
+        buildList {
+            rows.forEach { row ->
+                add(
+                    when (row) {
+                        is DrawerRow.Section -> headerPx
+                        is DrawerRow.App -> maxOf(
+                            rowMinPx,
+                            labelPx + if (notificationPreviews[row.app.packageName] != null) subtitlePx else 0f,
+                        )
+                    },
+                )
+            }
+            add(with(density) { 16.sp.toPx() + 28.dp.toPx() })
+            add(with(density) { 48.dp.toPx() })
+            add(with(density) { 48.dp.toPx() })
+        }
+    }
+
+    // Continuous delta scrolling while scrubbing: relative scrollBy from the
+    // anchored position (no far scrollToItem jumps, no absolute-preset
+    // mismatch when sections have different sizes).
+    LaunchedEffect(scrubbing, itemHeightsPx) {
+        if (!scrubbing) return@LaunchedEffect
+        var lastFraction: Float? = null
+        snapshotFlow { scrubFraction.floatValue }
+            .collectLatest { fraction ->
+                val previous = lastFraction
+                lastFraction = fraction
+                if (previous == null) return@collectLatest
+                val info = listState.layoutInfo
+                if (info.totalItemsCount <= 0 || itemHeightsPx.isEmpty()) return@collectLatest
+                val viewportPx = (info.viewportEndOffset - info.viewportStartOffset).toFloat()
+                val topPadPx = with(density) { (statusTop + 8.dp).toPx() }
+                val bottomPadPx = with(density) { (navBottom + 28.dp).toPx() }
+                val maxScrollPx = (itemHeightsPx.sum() + topPadPx + bottomPadPx - viewportPx).coerceAtLeast(0f)
+                val deltaPx = (fraction - previous).coerceIn(-1f, 1f) * maxScrollPx
+                if (deltaPx != 0f) {
+                    listState.scrollBy(deltaPx)
+                }
+            }
+    }
+
+    // Applies coalesced scroll requests (latest target wins, applied on the
+    // next layout) instead of a coroutine per letter change.
+    LaunchedEffect(pendingScrollTarget.value) {
+        val target = pendingScrollTarget.value ?: return@LaunchedEffect
+        listState.scrollToItem(target.first, target.second)
+        if (pendingScrollTarget.value == target) {
+            pendingScrollTarget.value = null
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -996,7 +1074,7 @@ private fun DrawerPage(
                         val visible = !scrubbing || row.sectionKey == scrubSectionKey
                         Box(
                             modifier = Modifier
-                                .retainItemSpace(visible)
+                                .then(if (scrubbing) Modifier.retainItemSpace(visible) else Modifier)
                                 .graphicsLayer {
                                     alpha = if (!scrubbing && row.sectionKey != lastScrubSectionKey) {
                                         releasedAlpha
@@ -1026,8 +1104,7 @@ private fun DrawerPage(
                             swipeEnabled = true,
                             onSwipeOpen = { onLongPress(row.app) },
                             modifier = Modifier
-                                .animateItem()
-                                .retainItemSpace(visible)
+                                .then(if (scrubbing) Modifier.retainItemSpace(visible) else Modifier)
                                 .graphicsLayer {
                                     alpha = if (!scrubbing && row.app.section != lastScrubSectionKey) {
                                         releasedAlpha
@@ -1042,7 +1119,9 @@ private fun DrawerPage(
         item(key = "drawer-footer-label") {
             Box(
                 modifier = Modifier
-                    .retainItemSpace(!scrubbing || scrubSectionKey == RAIL_END)
+                    .then(
+                        if (scrubbing) Modifier.retainItemSpace(scrubSectionKey == RAIL_END) else Modifier,
+                    )
                     .graphicsLayer {
                         alpha = if (!scrubbing && lastScrubSectionKey != RAIL_END) releasedAlpha else 1f
                     },
@@ -1058,7 +1137,9 @@ private fun DrawerPage(
         item(key = "drawer-recent") {
             Box(
                 modifier = Modifier
-                    .retainItemSpace(!scrubbing || scrubSectionKey == RAIL_END)
+                    .then(
+                        if (scrubbing) Modifier.retainItemSpace(scrubSectionKey == RAIL_END) else Modifier,
+                    )
                     .graphicsLayer {
                         alpha = if (!scrubbing && lastScrubSectionKey != RAIL_END) releasedAlpha else 1f
                     },
@@ -1072,7 +1153,9 @@ private fun DrawerPage(
         item(key = "drawer-settings") {
             Box(
                 modifier = Modifier
-                    .retainItemSpace(!scrubbing || scrubSectionKey == RAIL_END)
+                    .then(
+                        if (scrubbing) Modifier.retainItemSpace(scrubSectionKey == RAIL_END) else Modifier,
+                    )
                     .graphicsLayer {
                         alpha = if (!scrubbing && lastScrubSectionKey != RAIL_END) releasedAlpha else 1f
                     },
