@@ -15,6 +15,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -23,10 +25,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
@@ -417,38 +421,69 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     }
 }
 
+/** Process-wide cache: the wallpaper bitmap is loaded once (in whatever
+ * orientation the system hands it first) and reused across rotations, so
+ * the system never swaps in a landscape variant mid-rotation. */
+private object LockedWallpaperCache {
+    var bitmap: androidx.compose.ui.graphics.ImageBitmap? = null
+}
+
 /**
- * Optional fixed wallpaper: the current system wallpaper drawn by the app,
- * filling the screen upright in every orientation. Unlike the system layer
- * (which rotates with the device), it never turns sideways when the phone
- * is rotated — the image stays in its fixed vertical position on screen.
- * Only the wallpaper is locked; the launcher UI itself still rotates.
+ * Optional fixed wallpaper: the system wallpaper drawn by the app inside a
+ * portrait-aspect layer counter-rotated by the display rotation. The image
+ * therefore keeps its fixed vertical position relative to the device when
+ * the phone is rotated to 90° instead of being re-cropped/rotated by the
+ * system layer. Only the wallpaper is locked; the launcher UI still rotates.
  */
 @Composable
 private fun LockedWallpaper() {
     val context = LocalContext.current
-    var bitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    val view = androidx.compose.ui.platform.LocalView.current
+    var bitmap by remember { mutableStateOf(LockedWallpaperCache.bitmap) }
     LaunchedEffect(Unit) {
-        bitmap = withContext(Dispatchers.IO) {
-            runCatching {
-                val drawable = WallpaperManager.getInstance(context).drawable ?: return@runCatching null
-                val width = drawable.intrinsicWidth.coerceAtLeast(1)
-                val height = drawable.intrinsicHeight.coerceAtLeast(1)
-                val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(bmp)
-                drawable.setBounds(0, 0, width, height)
-                drawable.draw(canvas)
-                bmp.asImageBitmap()
-            }.getOrNull()
+        if (LockedWallpaperCache.bitmap == null) {
+            LockedWallpaperCache.bitmap = withContext(Dispatchers.IO) {
+                runCatching {
+                    val drawable = WallpaperManager.getInstance(context).drawable ?: return@runCatching null
+                    val width = drawable.intrinsicWidth.coerceAtLeast(1)
+                    val height = drawable.intrinsicHeight.coerceAtLeast(1)
+                    val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(bmp)
+                    drawable.setBounds(0, 0, width, height)
+                    drawable.draw(canvas)
+                    bmp.asImageBitmap()
+                }.getOrNull()
+            }
+            bitmap = LockedWallpaperCache.bitmap
         }
     }
     val image = bitmap ?: return
-    Image(
-        bitmap = image,
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
+    val rotationDeg = when (view.display?.rotation) {
+        android.view.Surface.ROTATION_90 -> 90f
+        android.view.Surface.ROTATION_180 -> 180f
+        android.view.Surface.ROTATION_270 -> 270f
+        else -> 0f
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        val longSide = maxOf(maxWidth, maxHeight)
+        val shortSide = minOf(maxWidth, maxHeight)
+        Box(
+            modifier = Modifier
+                .width(shortSide)
+                .height(longSide)
+                .graphicsLayer { rotationZ = -rotationDeg },
+        ) {
+            Image(
+                bitmap = image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
 }
 
 /**
