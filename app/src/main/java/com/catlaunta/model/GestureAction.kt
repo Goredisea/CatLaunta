@@ -5,6 +5,7 @@ enum class GestureAction {
     NONE,
     EXPAND_NOTIFICATIONS,
     OPEN_SEARCH,
+    OPEN_DRAWER,
     LOCK_SCREEN,
 }
 

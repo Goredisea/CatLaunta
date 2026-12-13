@@ -1014,6 +1014,7 @@ private fun gestureLabel(action: GestureAction): String = stringResource(
         GestureAction.NONE -> R.string.gesture_none
         GestureAction.EXPAND_NOTIFICATIONS -> R.string.gesture_notifications
         GestureAction.OPEN_SEARCH -> R.string.gesture_search
+        GestureAction.OPEN_DRAWER -> R.string.gesture_open_drawer
         GestureAction.LOCK_SCREEN -> R.string.gesture_lock
     },
 )

@@ -193,6 +193,7 @@ fun HomeScreen(
     val executeGestureState = rememberUpdatedState { action: GestureAction ->
         when (action) {
             GestureAction.OPEN_SEARCH -> onOpenSearch()
+            GestureAction.OPEN_DRAWER -> onDrawerOpenChange(true)
             GestureAction.EXPAND_NOTIFICATIONS -> onExpandNotifications()
             GestureAction.LOCK_SCREEN -> onLockScreen()
             GestureAction.NONE -> Unit
@@ -555,6 +556,7 @@ fun HomeScreen(
                     onMediaOpenPlayer = onMediaOpenPlayer,
                     pullGestures = pullGestures,
                     onSwipeUpHeader = { executeGestureState.value(swipeUpConfig.value) },
+                    onSwipeDownHeader = { executeGestureState.value(swipeDownConfig.value) },
                     onOpenDrawer = { onDrawerOpenChange(true) },
                 )
             }
@@ -658,12 +660,14 @@ private fun HomePage(
     onMediaOpenPlayer: () -> Unit,
     pullGestures: NestedScrollConnection,
     onSwipeUpHeader: () -> Unit,
+    onSwipeDownHeader: () -> Unit = {},
     onOpenDrawer: () -> Unit,
 ) {
     val density = LocalDensity.current
     val swipeLeftThreshold = with(density) { 56.dp.toPx() }
     val swipeUpHeaderThreshold = with(density) { 80.dp.toPx() }
     val swipeUpState = rememberUpdatedState(onSwipeUpHeader)
+    val swipeDownState = rememberUpdatedState(onSwipeDownHeader)
     val openDrawerState = rememberUpdatedState(onOpenDrawer)
     val doubleTapEmptyState = rememberUpdatedState(onDoubleTapEmpty)
 
@@ -685,7 +689,10 @@ private fun HomePage(
                     onDragStart = { totalX = 0f; fired = false },
                     onHorizontalDrag = { change, amount ->
                         totalX += amount
-                        if (totalX < -swipeLeftThreshold && !fired) {
+                        // Niagara-style: horizontal flick either way opens the
+                        // drawer (rows intercept their own rightward drags
+                        // for the pop-up before this list detector fires).
+                        if ((totalX < -swipeLeftThreshold || totalX > swipeLeftThreshold) && !fired) {
                             fired = true
                             change.consume()
                             openDrawerState.value()
@@ -742,10 +749,14 @@ private fun HomePage(
                         onDragStart = { totalY = 0f; fired = false },
                         onVerticalDrag = { change, amount ->
                             totalY += amount
-                            if (totalY < -swipeUpHeaderThreshold && !fired) {
+                            if (!fired && totalY < -swipeUpHeaderThreshold) {
                                 fired = true
                                 change.consume()
                                 swipeUpState.value()
+                            } else if (!fired && totalY > swipeUpHeaderThreshold) {
+                                fired = true
+                                change.consume()
+                                swipeDownState.value()
                             }
                         },
                         onDragEnd = { totalY = 0f },
@@ -1008,6 +1019,10 @@ private fun DrawerPage(
                             labelSize = 16.sp,
                             verticalPadding = settings.appItemSpacingDp.dp,
                             notificationPreview = notificationPreviews[row.app.packageName],
+                            // Swipe right on a drawer row opens its pop-up,
+                            // same as on Home favorites (Niagara/Grace).
+                            swipeEnabled = true,
+                            onSwipeOpen = { onLongPress(row.app) },
                             modifier = Modifier
                                 .animateItem()
                                 .retainItemSpace(visible)

@@ -165,6 +165,7 @@
     <string name="gesture_none">None</string>
     <string name="gesture_notifications">Notifications panel</string>
     <string name="gesture_search">Quick search</string>
+    <string name="gesture_open_drawer">App drawer</string>
     <string name="gesture_lock">Lock screen</string>
     <string name="lock_access_on">Accessibility service: on</string>
     <string name="lock_access_off">Accessibility service: off</string>
