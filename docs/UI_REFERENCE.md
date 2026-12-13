@@ -7,9 +7,10 @@ Este documento define las medidas, proporciones, tipografía, paleta de colores 
 ## 1. Paleta de Colores y Atmósfera
 - **Fondo de pantalla (Home):** Transparente (`windowShowWallpaper = true`), dejando ver el wallpaper del sistema.
 - **Capa de oscurecido (Scrim):**
-  - En Home: `homeDim = 0.25f` (`Color.Black.copy(alpha = 0.25f)`), suficiente para que el texto claro contraste sobre zonas luminosas sin apagar el wallpaper.
-  - En Drawer / Búsqueda / Pop-ups: `overlayDim = 0.60f`.
-- **Color principal de texto e iconos (Preset por defecto):** Blanco crema cálido `#EFE5C3` (`Cream`).
+  - En Home: `homeDim` con tope `0.08f` sobre el wallpaper (sin degradados artificiales).
+  - En Drawer: `Color(0xFF0D1322).copy(alpha = 0.40f)` (`DRAWER_SCRIM_ALPHA`), más degradado superior de desvanecido (80.dp).
+  - En Búsqueda: velo opaco `#0B0E17`; en Pop-ups según `palette.sheet`.
+- **Color principal de texto e iconos (Preset por defecto):** Blanco puro `#F5F7FA` (`Pure White`).
 - **Color secundario (artista / subtítulos / notificaciones en línea):** `#EFE5C3` con opacidad del `80%` (`Color(0xCCEFE5C3)`).
 - **Sombra paralela de texto (activada por defecto):**
   - `Shadow(color = Color.Black.copy(alpha = 0.65f), offset = Offset(3f, 3f), blurRadius = 4f)`
@@ -36,17 +37,17 @@ Todo el contenido respeta `WindowInsets.safeDrawing` / `systemBars` para no sola
 | [Status Bar Inset]                               |
 |                                                  |
 |   10:55                         <-- Margen izq:  |
-|   Mon, May 4 65%                    28.dp        |
+|   Mon, May 4 65%                    48.dp        |
 |                                                  |
 |         Slowburn                <-- Margen izq:  |
-|         Cynthone, Sewerslvt -...    86.dp        |
+|         Cynthone, Sewerslvt -...    96.dp        |
 |         ->  <<  >  >>  [=]      (Alineado con    |
 |                                  texto de apps)  |
 |                                                  |
-|   (>)   Poweramp                <-- Icono 28.dp  |
+|   (>)   Poweramp                <-- Icono 24.dp  |
 |                                     en caja      |
-|   (%)   Aves Libre                  38.dp +      |
-|                                     20.dp gap    |
+|   (%)   Aves Libre                  24.dp +      |
+|                                     24.dp gap    |
 |   [ ]   Material Files                           |
 |                                                  |
 |   (G)   Droid-ify                                |
@@ -65,9 +66,9 @@ Todo el contenido respeta `WindowInsets.safeDrawing` / `systemBars` para no sola
 
 #### A. Bloque Superior: Reloj, Fecha y Batería (`Clock.kt`)
 - **Margen superior:** `WindowInsets.statusBars` + `24.dp`.
-- **Margen izquierdo:** `28.dp`.
+- **Margen izquierdo:** `48.dp`.
 - **Hora (`10:55`):**
-  - Tamaño: `38.sp`.
+  - Tamaño: `33.sp` / línea `39.sp` en estilo `PIXEL_8BIT` (dígitos ≈ 28 dp); `PIXEL_LEGIBLE` 44/50.sp y `MINIMAL` 54/60.sp se mantienen.
   - Formato: `24h` o `12h` según ajuste, con dos puntos (`:`) pixelados centrados.
 - **Sublínea (`Mon, May 4 65%`):**
   - Separación respecto a la hora: `6.dp`.
@@ -78,7 +79,7 @@ Todo el contenido respeta `WindowInsets.safeDrawing` / `systemBars` para no sola
 - **Visible solo cuando:** Existe una sesión multimedia activa o pausada recientemente en `MediaSessionManager`.
 - **Estilo de contenedor:** Sin tarjeta (`Card`), sin bordes y sin fondo sólido; flota directamente sobre el wallpaper.
 - **Separación superior respecto a la fecha:** `24.dp`.
-- **Alineación horizontal:** `paddingStart = 86.dp` (`28.dp` margen base + `38.dp` caja de icono + `20.dp` separación), de modo que el título de la canción quede verticalmente alineado con la primera letra de los nombres de las aplicaciones.
+- **Alineación horizontal:** el título de la canción queda alineado con la primera letra de los nombres de las aplicaciones (margen `48.dp` + caja de icono `24.dp` + gap `24.dp` = `96.dp`).
 - **Elementos internos:**
   1. **Título de la pista (`Slowburn`):** `18.sp`, color `#EFE5C3`, `maxLines = 1`, `basicMarquee()`.
   2. **Artista y Álbum (`Cynthone, Sewerslvt - Draining Love Story...`):** `13.sp`, color `#EFE5C3` al `80%`, `maxLines = 1`, `basicMarquee()`, separación `2.dp`.
@@ -91,16 +92,16 @@ Todo el contenido respeta `WindowInsets.safeDrawing` / `systemBars` para no sola
 
 #### C. Bloque Inferior: Lista de Aplicaciones Favoritas (`AppRow.kt`)
 - **Separación superior respecto al reproductor:** `28.dp` (o `36.dp` respecto al reloj si no hay música activa).
-- **Margen izquierdo:** `28.dp`.
-- **Margen derecho:** `48.dp` (reservado para el riel lateral invisible/táctil `SideRail` o `WaveAlphabetRail`).
-- **Separación vertical entre filas:** `20.dp` – `22.dp`.
+- **Margen izquierdo:** `48.dp` (home y drawer).
+- **Margen derecho:** `52.dp` (reservado para el riel lateral invisible/táctil `SideRail`).
+- **Altura de fila:** `44.dp` — Drawer: icono `24.dp` + `2 × appItemSpacingDp (10)`; Home: icono `24.dp` + `2 × appItemSpacingDp (10)` + `2 × favoriteItemSpacingDp (0)`.
 - **Anatomía de cada fila (`AppRow`):**
-  - **Caja de icono:** Tamaño fijo `38.dp` x `38.dp`, contenido centrado con `ContentScale.Fit`.
+  - **Caja de icono:** `24.dp` por defecto (`iconSizeDp`), contenido centrado con `ContentScale.Fit`.
   - **Estilo del icono:** Icono lineal monocromático de trazo fino (`1.5.dp` – `2.dp` de grosor) tintado en `#EFE5C3` (`BlendMode.SrcIn`).
     - *Regla anti-bloques:* Nunca renderizar fondos cuadrados sólidos de `AdaptiveIconDrawable`. Si el icono no proviene de un Icon Pack ni tiene capa monocromática/silueta limpia, dibujar la inicial de la app en fuente pixel dentro de un círculo fino de `1.5.dp`.
-  - **Separación icono -> texto:** `20.dp`.
-  - **Nombre de la app:** `18.sp`, fuente pixel legible, color `#EFE5C3` con sombra paralela, `maxLines = 1`, `overflow = TextOverflow.Ellipsis`.
-  - **Notificación en línea (opcional):** Si la app tiene una notificación activa, mostrar `1` línea de vista previa en `13.sp` (`#EFE5C3` al `75%`) justo debajo del nombre de la app (`2.dp` de separación).
+  - **Separación icono -> texto:** `24.dp`.
+  - **Nombre de la app:** `16.sp`, fuente pixel legible, color de texto del tema con sombra paralela, `maxLines = 1`, `overflow = TextOverflow.Ellipsis`.
+  - **Notificación en línea (opcional):** Si la app tiene una notificación activa, mostrar `1` línea de vista previa en `12.sp` al `78%` justo debajo del nombre de la app (`2.dp` de separación); tocarla abre la notificación y una `×` discreta la descarta.
 
 ---
 
@@ -110,5 +111,12 @@ Todo el contenido respeta `WindowInsets.safeDrawing` / `systemBars` para no sola
   - Borde fino continuo de `1.5.dp` en color `#EFE5C3`, esquinas rectas o ligeramente redondeadas (`6.dp` para mantener estética retro).
   - Tipografía pixelada en todas sus opciones (`Notifications`, `Shortcuts`, `Actions`).
 - **Riel Lateral (`SideRail`):**
-  - Ubicado en el borde derecho (`paddingEnd = 8.dp`), protegido con `Modifier.systemGestureExclusion()`.
-  - Soporta modo `ALPHABET` (Wave A–Z con burbuja flotante pixelada) y modo `CATEGORIES` (6 iconos lineales pixelados en `#EFE5C3`).
+  - Ubicado en el borde derecho, protegido con `Modifier.systemGestureExclusion()`. En el Drawer termina a `navBottom + 102.dp` para no solaparse con el FAB de búsqueda.
+  - Modo `WAVE` (geometría calibrada contra Niagara, ver `NIAGARA_PARITY_NOTAS.md`):
+    - Celda fija de **19.5.dp** por letra; centro de las letras a **31.dp** del borde derecho.
+    - Letras blancas, **alpha 1**, **13.sp**; glifos ★/⚙ de **14.dp**.
+    - Curva en campana `σ² = R·A` con **R = 80.dp**; ápice a **86.dp** a la izquierda del dedo, siguiendo su X sin perder el seguimiento.
+    - Burbuja de **46.dp** en azul **`#0A508F`** con glifo blanco a **17.sp**, centrada **38.dp** a la izquierda del ápice (mínimo 32.dp desde el borde izquierdo).
+    - Al pasar los extremos (★ o ⚙) la columna entera sigue al dedo y se queda desplazada hasta soltar.
+  - Modo `CATEGORIES`: 6 iconos lineales de categoría.
+  - **FAB de búsqueda:** círculo de 54.dp en azul `#0A508F` con icono blanco, a `end = 58.dp` y `bottom = navBottom + 36.dp`; se oculta mientras se arrastra el índice alfabético.
