@@ -111,7 +111,7 @@ fun ClockHeader(
     )
 
     val (clockSize, clockLine) = when (settings.clockStyle) {
-        ClockStyle.PIXEL_8BIT -> 44.sp to 52.sp
+        ClockStyle.PIXEL_8BIT -> 33.sp to 39.sp
         ClockStyle.PIXEL_LEGIBLE -> 44.sp to 50.sp
         ClockStyle.MINIMAL -> 54.sp to 60.sp
     }

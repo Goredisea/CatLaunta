@@ -528,17 +528,17 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 18.dp, bottom = navBottom + 18.dp)
+                    .padding(end = 58.dp, bottom = navBottom + 36.dp)
                     .size(54.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFA8B5E0))
+                    .background(Color(0xFF0A508F))
                     .clickable { onOpenSearch() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Filled.Search,
                     contentDescription = stringResource(R.string.search_apps),
-                    tint = Color(0xFF101522),
+                    tint = Color.White,
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -579,7 +579,7 @@ fun HomeScreen(
                     // (54.dp tall + 18.dp bottom margin + 12.dp gap) so the
                     // last letters and the scrub bubble never merge with it.
                     bottom = if (drawerOpen && settings.showSearchFab) {
-                        navBottom + 84.dp
+                        navBottom + 102.dp
                     } else {
                         navBottom + 28.dp
                     },
@@ -660,7 +660,7 @@ private fun HomePage(
             }
             .nestedScroll(pullGestures),
         contentPadding = PaddingValues(
-            start = 24.dp,
+            start = 48.dp,
             end = 52.dp,
             top = statusTop + 8.dp,
             bottom = navBottom + 28.dp,
@@ -919,7 +919,7 @@ private fun DrawerPage(
                     )
                 },
             contentPadding = PaddingValues(
-                start = 24.dp,
+                start = 48.dp,
                 end = 52.dp,
                 top = statusTop + 8.dp,
                 bottom = navBottom + 28.dp,

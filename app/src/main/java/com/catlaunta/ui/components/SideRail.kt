@@ -58,14 +58,14 @@ const val RAIL_HOME = "★"
 const val RAIL_END = "end"
 
 // Measured Niagara geometry (reference device 411x900 dp). See brief §3.
-private const val RAIL_CELL_DP = 17f
-private const val GLYPH_EXTRA_LEFT_SHIFT_DP = 6f
-private const val GLYPH_CENTER_FROM_STRIP_END_DP = 21f
-private const val WAVE_FINGER_TO_APEX_DP = 75f
-private const val WAVE_APEX_TO_BUBBLE_DP = 33f
-private const val WAVE_RADIUS_DP = 70f
-private const val BUBBLE_MIN_CENTER_X_DP = 28f
-private const val BUBBLE_SIZE_DP = 40f
+private const val RAIL_CELL_DP = 19.5f
+private const val GLYPH_EXTRA_LEFT_SHIFT_DP = 10f
+private const val GLYPH_CENTER_FROM_STRIP_END_DP = 25f
+private const val WAVE_FINGER_TO_APEX_DP = 86f
+private const val WAVE_APEX_TO_BUBBLE_DP = 38f
+private const val WAVE_RADIUS_DP = 80f
+private const val BUBBLE_MIN_CENTER_X_DP = 32f
+private const val BUBBLE_SIZE_DP = 46f
 private val RailBubbleColor = Color(0xFF0A508F)
 
 /** Slot under the finger. Slot i covers [top + i*cell, top + (i+1)*cell). */
@@ -102,7 +102,7 @@ internal fun railWavePull(distanceY: Float, amplitude: Float, radius: Float): Fl
 /**
  * Dual side rail. WAVE is the Niagara-style alphabet scrubber adapted from
  * the backup-v3 Grace implementation (full-height touch strip, drift,
- * gaussian wave pull, pink bubble); CATEGORIES shows the six category
+ * gaussian wave pull, blue bubble); CATEGORIES shows the six category
  * glyphs. The touch surface stays alive while the rail is faded out by
  * the caller (auto-hide), so touching the edge revives it instantly.
  */
@@ -246,8 +246,8 @@ private fun WaveRail(
                     contentAlignment = Alignment.Center,
                 ) {
                     when (entry) {
-                        RAIL_END -> GearGlyphIcon(tint = palette.text, modifier = Modifier.size(12.dp))
-                        RAIL_HOME -> StarOutlineGlyph(tint = palette.text, modifier = Modifier.size(12.dp))
+                        RAIL_END -> GearGlyphIcon(tint = palette.text, modifier = Modifier.size(14.dp))
+                        RAIL_HOME -> StarOutlineGlyph(tint = palette.text, modifier = Modifier.size(14.dp))
                         else -> Text(
                             text = entry,
                             color = palette.text,
@@ -282,13 +282,13 @@ private fun WaveRail(
         ) {
             val key = entries[scrub.selectedIndex.coerceIn(0, entries.lastIndex)]
             when (key) {
-                RAIL_END -> GearGlyphIcon(tint = Color.White, modifier = Modifier.size(22.dp))
-                RAIL_HOME -> StarOutlineGlyph(tint = Color.White, modifier = Modifier.size(22.dp))
+                RAIL_END -> GearGlyphIcon(tint = Color.White, modifier = Modifier.size(25.dp))
+                RAIL_HOME -> StarOutlineGlyph(tint = Color.White, modifier = Modifier.size(25.dp))
                 else -> Text(
                     text = key,
                     color = Color.White,
                     fontFamily = fonts.body,
-                    fontSize = 15.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     style = TextStyle(shadow = LocalLauncherShadow.current),
                 )

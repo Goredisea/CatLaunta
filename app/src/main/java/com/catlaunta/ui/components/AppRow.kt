@@ -123,7 +123,7 @@ fun AppRow(
             )
         }
         if (!hideLabel) {
-        Spacer(Modifier.width(20.dp))
+        Spacer(Modifier.width(24.dp))
         if (notificationPreview == null) {
             Text(
                 text = app.label,
@@ -318,7 +318,7 @@ fun FolderRow(
                 )
             }
             if (!hideLabel) {
-            Spacer(Modifier.width(20.dp))
+            Spacer(Modifier.width(24.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = folder.name,
