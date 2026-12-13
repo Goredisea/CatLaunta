@@ -42,6 +42,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
@@ -70,6 +72,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -174,6 +177,40 @@ fun SearchOverlay(
     val showSmart = query.isBlank() && sections.isNotEmpty()
     val showAllFallback = query.isBlank() && !showSmart
 
+    // Keyboard search action (Niagara): opens the first result — calculator
+    // result first if present, else the top-ranked app, then first contact,
+    // then the web search fallback.
+    val openFirstResult: () -> Unit = {
+        when {
+            query.isBlank() -> Unit
+            calculation != null -> {
+                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(
+                    ClipData.newPlainText(query.trim(), calculation),
+                )
+                Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+            }
+            ranked.isNotEmpty() -> onLaunch(ranked.first())
+            contactHits.isNotEmpty() -> runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_DIAL, Uri.parse("tel:${contactHits.first().number}")),
+                )
+            }
+            settings.webSuggestionsEnabled -> {
+                val encoded = Uri.encode(query.trim())
+                val url = if (settings.webSearchEngine == WebSearchEngine.GOOGLE) {
+                    "https://www.google.com/search?q=$encoded"
+                } else {
+                    "https://duckduckgo.com/?q=$encoded"
+                }
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                }
+            }
+            else -> Unit
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -211,6 +248,8 @@ fun SearchOverlay(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { openFirstResult() }),
                     textStyle = TextStyle(
                         color = palette.text,
                         fontFamily = fonts.body,
