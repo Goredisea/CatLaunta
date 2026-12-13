@@ -415,7 +415,7 @@ private fun PhonePreview(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = draft.dim * 0.35f)),
+                        .background(Color.Black.copy(alpha = effectiveWallpaperDim(draft.dim))),
                 )
                 CompositionLocalProvider(
                     LocalDensity provides Density(
@@ -1213,7 +1213,7 @@ private fun ColorPanel(
         SliderBlock(
             title = stringResource(R.string.settings_dim),
             value = draft.dim,
-            valueRange = 0f..1f,
+            valueRange = 0f..2f,
             valueLabel = "${(draft.dim * 100).roundToInt()}%",
             onChange = { updateDraft { settings -> settings.copy(dim = it) } },
         )

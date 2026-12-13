@@ -397,7 +397,7 @@ class SettingsRepository(context: Context) {
                 ?: defaults.fontPreset,
             customFontFileName = this[CUSTOM_FONT_FILE_KEY],
             customFontDisplayName = this[CUSTOM_FONT_NAME_KEY],
-            dim = (this[DIM_KEY] ?: defaults.dim).coerceIn(0f, 1f),
+            dim = (this[DIM_KEY] ?: defaults.dim).coerceIn(0f, 2f),
         )
     }
 
@@ -445,7 +445,7 @@ class SettingsRepository(context: Context) {
             ?.let { this[CUSTOM_FONT_NAME_KEY] = it }
             ?: remove(CUSTOM_FONT_NAME_KEY)
 
-        this[DIM_KEY] = settings.dim.coerceIn(0f, 1f)
+        this[DIM_KEY] = settings.dim.coerceIn(0f, 2f)
     }
 
     private companion object {

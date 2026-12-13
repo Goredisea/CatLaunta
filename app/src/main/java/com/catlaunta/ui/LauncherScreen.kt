@@ -1,5 +1,6 @@
 package com.catlaunta.ui
 
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -437,6 +438,12 @@ private object LockedWallpaperCache {
  * of being re-cropped/rotated by the system layer. Tracking is registered
  * BEFORE the bitmap-load early return so rotation updates always apply.
  */
+/**
+ * System wallpaper access needs signature permissions a launcher cannot
+ * hold; failures are caught and the bundled art is used instead. The
+ * FLAG_SYSTEM drawable overload is API 34+, also caught at runtime.
+ */
+@SuppressLint("MissingPermission", "NewApi")
 @Composable
 private fun LockedWallpaper() {
     val context = LocalContext.current
@@ -541,13 +548,29 @@ private fun LockedWallpaper() {
  * behind the clock and above the navigation bar keeps text readable on any
  * wallpaper. The dim slider scales both.
  */
+
+/**
+ * Maps the stored dim (0..2, where 1.0 is the calibrated default) to the
+ * effective Home overlay. Values up to 1.0 keep the exact previous look
+ * (max 8%); beyond that it grows strongly (up to 85% at 200%) so very
+ * bright wallpapers can get a much darker, high-contrast backdrop.
+ */
+internal fun effectiveWallpaperDim(dim: Float): Float {
+    val d = dim.coerceIn(0f, 2f)
+    return if (d <= 1f) {
+        d * 0.08f
+    } else {
+        (0.08f + (d - 1f) * 0.77f).coerceAtMost(0.85f)
+    }
+}
+
 @Composable
 private fun ScrimBackground(settings: LauncherSettings) {
     val palette = LocalLauncherPalette.current
-    val homeDim = settings.dim.coerceIn(0f, 0.08f)
+    val homeDim = effectiveWallpaperDim(settings.dim)
     val base = homeDim
-    val top = (0.04f + homeDim * 0.8f).coerceAtMost(0.20f)
-    val bottom = (homeDim * 0.6f).coerceAtMost(0.12f)
+    val top = (0.04f + homeDim * 0.8f).coerceAtMost(0.90f)
+    val bottom = (homeDim * 0.6f).coerceAtMost(0.80f)
 
     Box(Modifier.fillMaxSize().background(palette.scrim.copy(alpha = base)))
     Box(

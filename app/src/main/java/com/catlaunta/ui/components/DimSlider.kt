@@ -51,6 +51,7 @@ fun DimSlider(
         Slider(
             value = local,
             onValueChange = { local = it },
+            valueRange = 0f..2f,
             onValueChangeFinished = { onChangeFinished(local) },
             colors = SliderDefaults.colors(
                 thumbColor = palette.text,
