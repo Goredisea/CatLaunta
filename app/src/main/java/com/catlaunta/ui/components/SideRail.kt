@@ -49,6 +49,7 @@ import com.catlaunta.model.SideRailMode
 import com.catlaunta.ui.theme.LocalLauncherFonts
 import com.catlaunta.ui.theme.LocalLauncherPalette
 import com.catlaunta.ui.theme.LocalLauncherShadow
+import kotlinx.coroutines.launch
 import kotlin.math.exp
 
 /** Top entry that scrolls back to favorites (home). */
@@ -198,11 +199,19 @@ private fun WaveRail(
         val bubbleHalfPx = with(density) { (BUBBLE_SIZE_DP / 2f).dp.toPx() }
 
         val pullAnim = remember { Animatable(0f) }
+        // Settle offset between the frozen gesture height and the live rail
+        // height: on release the column glides by this delta instead of
+        // jumping when layoutHeight() switches frozen -> live.
+        val settle = remember { Animatable(0f) }
         LaunchedEffect(scrub.active) {
             if (scrub.active) {
                 pullAnim.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 700f))
             } else {
                 pullAnim.animateTo(0f, tween(durationMillis = 120))
+                if (scrub.frozenHeight > 0f) launch {
+                    settle.snapTo(scrub.frozenHeight - touchHeightPx)
+                    settle.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f))
+                }
             }
         }
         val drift by animateFloatAsState(
@@ -215,7 +224,7 @@ private fun WaveRail(
         // letter shrinks the rail (FAB separation), and anchoring the column
         // to the live height would jump it under the finger.
         val layoutHeight: () -> Float = { if (scrub.active) scrub.frozenHeight else touchHeightPx }
-        val restTop: () -> Float = { layoutHeight() - entries.size * cellPx }
+        val restTop: () -> Float = { layoutHeight() - entries.size * cellPx + settle.value }
 
         // Glyphs. All finger state is read in graphicsLayer (draw phase):
         // dragging never recomposes WaveRail.
