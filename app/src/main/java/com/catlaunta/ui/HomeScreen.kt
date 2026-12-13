@@ -53,6 +53,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -161,6 +162,8 @@ fun HomeScreen(
     onOpenCalendarApp: () -> Unit = {},
     drawerOpen: Boolean,
     onDrawerOpenChange: (Boolean) -> Unit,
+    savedDrawerScroll: Pair<Int, Int>? = null,
+    onSaveDrawerScroll: (Int, Int) -> Unit = { _, _ -> },
     isLoading: Boolean,
     onLaunch: (AppInfo) -> Unit,
     onLongPress: (AppInfo) -> Unit,
@@ -275,6 +278,37 @@ fun HomeScreen(
         }
     }
 
+    // Drawer position memory: restore the saved scroll height once when the
+    // drawer first opens (unless an explicit jump/scrub wins first), and
+    // persist whenever the drawer scroll settles — including where a scrub
+    // was released. It stays there until the user moves it again.
+    var drawerScrollRestored by remember { mutableStateOf(false) }
+    val savedDrawerScrollState = rememberUpdatedState(savedDrawerScroll)
+    val onSaveDrawerScrollState = rememberUpdatedState(onSaveDrawerScroll)
+    LaunchedEffect(drawerOpen, drawerRows.size, savedDrawerScroll) {
+        if (drawerOpen && !drawerScrollRestored && drawerRows.isNotEmpty()) {
+            drawerScrollRestored = true
+            val saved = savedDrawerScrollState.value ?: return@LaunchedEffect
+            val index = saved.first.coerceIn(0, drawerRows.lastIndex)
+            if (index > 0) {
+                drawerListState.scrollToItem(index, saved.second)
+            }
+        }
+    }
+    LaunchedEffect(drawerListState) {
+        snapshotFlow {
+            Triple(
+                drawerListState.isScrollInProgress,
+                drawerListState.firstVisibleItemIndex,
+                drawerListState.firstVisibleItemScrollOffset,
+            )
+        }.collect { (inProgress, index, offset) ->
+            if (!inProgress && index > 0) {
+                onSaveDrawerScrollState.value(index, offset)
+            }
+        }
+    }
+
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val density = LocalDensity.current
@@ -328,6 +362,9 @@ fun HomeScreen(
         } else {
             drawerSectionStarts[sectionKey] ?: return
         }
+        // An explicit jump (scrub letter / category tap) wins over the
+        // remembered restore for this session.
+        drawerScrollRestored = true
         scrollJob?.cancel()
         scrollJob = scope.launch {
             // Grace model: instant positioning in the one full catalog list.

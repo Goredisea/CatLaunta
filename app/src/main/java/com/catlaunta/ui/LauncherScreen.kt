@@ -65,6 +65,7 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     val appIconOverrides by viewModel.appIconOverrides.collectAsStateWithLifecycle()
     val searchRecent by viewModel.searchRecent.collectAsStateWithLifecycle()
     val searchCounts by viewModel.searchCounts.collectAsStateWithLifecycle()
+    val drawerScroll by viewModel.drawerScroll.collectAsStateWithLifecycle()
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -223,6 +224,8 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
                 onMediaSkipNext = viewModel::skipToNext,
                 onMediaCycleMode = viewModel::cyclePlaybackMode,
                 onMediaOpenPlayer = viewModel::openMediaPlayer,
+                savedDrawerScroll = drawerScroll,
+                onSaveDrawerScroll = viewModel::saveDrawerScroll,
                 onExpandNotifications = { viewModel.expandNotifications() },
                 onLockScreen = { viewModel.lockScreen() },
                 onOpenSettings = { openSettings() },

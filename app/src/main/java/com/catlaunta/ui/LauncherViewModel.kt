@@ -84,6 +84,17 @@ class LauncherViewModel(
     private val _searchCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
     val searchCounts: StateFlow<Map<String, Int>> = _searchCounts.asStateFlow()
 
+    private val _drawerScroll = MutableStateFlow<Pair<Int, Int>?>(null)
+    val drawerScroll: StateFlow<Pair<Int, Int>?> = _drawerScroll.asStateFlow()
+
+    fun saveDrawerScroll(index: Int, offset: Int) {
+        if (index <= 0) return
+        val position = index to offset
+        if (_drawerScroll.value == position) return
+        _drawerScroll.value = position
+        viewModelScope.launch { preferences.setDrawerScroll(index, offset) }
+    }
+
     private val _appIconOverrides = MutableStateFlow<Map<String, String>>(emptyMap())
     val appIconOverrides: StateFlow<Map<String, String>> = _appIconOverrides.asStateFlow()
 
@@ -166,6 +177,9 @@ class LauncherViewModel(
         }
         viewModelScope.launch {
             preferences.searchCountsFlow.collect { _searchCounts.value = it }
+        }
+        viewModelScope.launch {
+            preferences.drawerScrollFlow.collect { _drawerScroll.value = it }
         }
         viewModelScope.launch {
             preferences.appIconOverridesFlow.collect { _appIconOverrides.value = it }

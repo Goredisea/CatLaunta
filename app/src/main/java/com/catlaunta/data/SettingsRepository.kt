@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -148,6 +149,26 @@ class SettingsRepository(context: Context) {
         }
 
     suspend fun currentSettings(): LauncherSettings = settingsFlow.first()
+
+    /** Last drawer scroll position (item index to scroll offset px), if any. */
+    val drawerScrollFlow: Flow<Pair<Int, Int>?> = store.data
+        .catch { error ->
+            if (error is CancellationException) throw error
+            emit(emptyPreferences())
+        }
+        .map { preferences ->
+            val index = preferences[DRAWER_SCROLL_INDEX_KEY]
+            val offset = preferences[DRAWER_SCROLL_OFFSET_KEY]
+            if (index != null && offset != null && index > 0) index to offset else null
+        }
+
+    suspend fun setDrawerScroll(index: Int, offset: Int) {
+        if (index <= 0) return
+        store.edit { preferences ->
+            preferences[DRAWER_SCROLL_INDEX_KEY] = index
+            preferences[DRAWER_SCROLL_OFFSET_KEY] = offset
+        }
+    }
 
     /** Local JSON snapshot of every persisted launcher setting and list. */
     suspend fun exportBackup(): LauncherBackup {
@@ -468,6 +489,8 @@ class SettingsRepository(context: Context) {
         val CONTACTS_ENABLED_KEY = booleanPreferencesKey("contactsEnabled")
         val SMART_SUGGESTIONS_KEY = booleanPreferencesKey("smartSuggestionsEnabled")
         val CALCULATOR_ENABLED_KEY = booleanPreferencesKey("calculatorEnabled")
+        val DRAWER_SCROLL_INDEX_KEY = intPreferencesKey("drawer_scroll_index")
+        val DRAWER_SCROLL_OFFSET_KEY = intPreferencesKey("drawer_scroll_offset")
         val SEARCH_RECENT_KEY = stringPreferencesKey("search_recent")
         val SEARCH_COUNTS_KEY = stringPreferencesKey("search_counts")
         val APP_ICON_OVERRIDES_KEY = stringPreferencesKey("app_icon_overrides")
