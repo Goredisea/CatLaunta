@@ -2,7 +2,6 @@ package com.catlaunta.ui
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -60,18 +59,6 @@ class MainActivity : ComponentActivity() {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val view = LocalView.current
             SideEffect {
-                // Grace/Niagara mechanism: with the lock on, the launcher
-                // itself stays portrait (requestedOrientation), so the
-                // system wallpaper is never asked to rotate or re-crop for
-                // landscape — it remains fixed in its vertical position.
-                val orientation = if (settings.lockWallpaperOrientation) {
-                    ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                } else {
-                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                }
-                if (requestedOrientation != orientation) {
-                    requestedOrientation = orientation
-                }
                 val controller = WindowCompat.getInsetsController(window, view)
                 if (settings.hideStatusBar) {
                     controller.systemBarsBehavior =

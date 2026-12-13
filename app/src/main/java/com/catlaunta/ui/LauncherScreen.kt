@@ -11,6 +11,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import android.app.WallpaperManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.hardware.display.DisplayManager
+import android.view.Surface
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -19,12 +24,18 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +51,8 @@ import com.catlaunta.ui.components.PopupTarget
 import com.catlaunta.data.ShortcutUi
 import com.catlaunta.ui.components.WidgetMenuSheet
 import com.catlaunta.ui.theme.LocalLauncherPalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Root of the launcher. Home, search, favorites editor and the two bottom
@@ -194,6 +207,9 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        if (settings.lockWallpaperOrientation) {
+            LockedWallpaper()
+        }
         ScrimBackground(settings)
 
         // Home stays mounted underneath the editors so returning (back
@@ -406,6 +422,118 @@ fun LauncherScreen(viewModel: LauncherViewModel) {
             )
         }
     }
+}
+
+/** Process-wide cache: load the wallpaper bitmap once, reuse across rotations. */
+private object LockedWallpaperCache {
+    var bitmap: androidx.compose.ui.graphics.ImageBitmap? = null
+}
+
+/**
+ * Fixed wallpaper (only the background is locked; the UI still rotates):
+ * the system wallpaper is drawn by the app inside a portrait-aspect rect
+ * counter-rotated by the live display rotation, so it keeps its fixed
+ * vertical framing relative to the device at 0/90/180/270 degrees instead
+ * of being re-cropped/rotated by the system layer. Tracking is registered
+ * BEFORE the bitmap-load early return so rotation updates always apply.
+ */
+@Composable
+private fun LockedWallpaper() {
+    val context = LocalContext.current
+    var bitmap by remember { mutableStateOf(LockedWallpaperCache.bitmap) }
+    var rotationDeg by remember { mutableFloatStateOf(0f) }
+    val view = androidx.compose.ui.platform.LocalView.current
+    val displayManager = remember(context) {
+        context.getSystemService(DisplayManager::class.java)
+    }
+    DisposableEffect(displayManager) {
+        fun readRotation(): Float {
+            @Suppress("DEPRECATION")
+            val windowRotation = (context.getSystemService(android.view.WindowManager::class.java)
+                ?.defaultDisplay?.rotation)
+            val raw = windowRotation ?: displayManager?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.rotation
+            return when (raw) {
+                Surface.ROTATION_90 -> 90f
+                Surface.ROTATION_180 -> 180f
+                Surface.ROTATION_270 -> 270f
+                else -> 0f
+            }
+        }
+        rotationDeg = readRotation()
+        val listener = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = Unit
+            override fun onDisplayRemoved(displayId: Int) = Unit
+            override fun onDisplayChanged(displayId: Int) {
+                rotationDeg = readRotation()
+            }
+        }
+        displayManager?.registerDisplayListener(listener, null)
+        onDispose { displayManager?.unregisterDisplayListener(listener) }
+    }
+
+    LaunchedEffect(Unit) {
+        if (LockedWallpaperCache.bitmap == null) {
+            LockedWallpaperCache.bitmap = withContext(Dispatchers.IO) {
+                runCatching {
+                    val manager = WallpaperManager.getInstance(context)
+                    val fromFile = runCatching {
+                        manager.getWallpaperFile(WallpaperManager.FLAG_SYSTEM)?.use { pfd ->
+                            android.graphics.BitmapFactory.decodeStream(
+                                java.io.FileInputStream(pfd.fileDescriptor),
+                            )
+                        }
+                    }.getOrNull()
+                    val fromDrawable = runCatching {
+                        @Suppress("DEPRECATION")
+                        val drawable = manager.getDrawable(WallpaperManager.FLAG_SYSTEM)
+                            ?: manager.drawable
+                            ?: error("no wallpaper drawable")
+                        val width = drawable.intrinsicWidth.coerceAtLeast(1)
+                        val height = drawable.intrinsicHeight.coerceAtLeast(1)
+                        val created = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                        val canvas = Canvas(created)
+                        drawable.setBounds(0, 0, width, height)
+                        drawable.draw(canvas)
+                        created
+                    }.getOrNull()
+                    val bmp = fromFile
+                        ?: fromDrawable
+                        ?: android.graphics.BitmapFactory.decodeResource(
+                            context.resources,
+                            R.drawable.default_miku_wallpaper,
+                        )
+                    bmp.asImageBitmap()
+                }.getOrNull()
+            }
+            bitmap = LockedWallpaperCache.bitmap
+        }
+    }
+
+    val image = bitmap ?: return
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { clip = false }
+            .drawBehind {
+                val shortSidePx = minOf(size.width, size.height)
+                val longSidePx = maxOf(size.width, size.height)
+                withTransform({
+                    rotate(-rotationDeg, center)
+                }) {
+                    drawImage(
+                        image = image,
+                        dstOffset = androidx.compose.ui.unit.IntOffset(
+                            (center.x - shortSidePx / 2f).toInt(),
+                            (center.y - longSidePx / 2f).toInt(),
+                        ),
+                        dstSize = androidx.compose.ui.unit.IntSize(
+                            shortSidePx.toInt(),
+                            longSidePx.toInt(),
+                        ),
+                    )
+                }
+            },
+    )
 }
 
 /**
