@@ -1,0 +1,275 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 0ad3503..f70c1b6 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -13,8 +13,8 @@ android {
+         applicationId = "com.catlaunta"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 28
+-        versionName = "1.0.11"
++        versionCode = 29
++        versionName = "1.0.12"
+ 
+         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+         vectorDrawables {
+diff --git a/app/src/main/java/com/catlaunta/model/LauncherSettings.kt b/app/src/main/java/com/catlaunta/model/LauncherSettings.kt
+index 3f10169..306cac0 100644
+--- a/app/src/main/java/com/catlaunta/model/LauncherSettings.kt
++++ b/app/src/main/java/com/catlaunta/model/LauncherSettings.kt
+@@ -22,7 +22,7 @@ data class LauncherSettings(
+     val uiScale: Float = 0.85f,
+     val fontScale: Float = 1f,
+     val iconSizeDp: Float = 24f,
+-    val textColorPreset: LauncherColorPreset = LauncherColorPreset.CREAM,
++    val textColorPreset: LauncherColorPreset = LauncherColorPreset.PURE_WHITE,
+     val iconPackPackage: String? = "com.donnnno.arcticons",
+     val iconStyleMode: IconStyleMode = IconStyleMode.OUTLINE,
+     val tintIconPack: Boolean = false,
+@@ -33,12 +33,12 @@ data class LauncherSettings(
+     val hideStatusBar: Boolean = false,
+     val hideAlphabet: Boolean = false,
+     val hideFavoriteNames: Boolean = false,
+-    val clockTopOffsetDp: Float = 193.58f,
++    val clockTopOffsetDp: Float = 185.6f,
+     val clockHorizontalOffsetDp: Float = 0f,
+-    val favoritesTopSpacingDp: Float = 15.34f,
+-    val favoriteItemSpacingDp: Float = 5.64f,
++    val favoritesTopSpacingDp: Float = 7.3f,
++    val favoriteItemSpacingDp: Float = 0f,
+     /** Vertical padding inside each app row (Templates → Icons → App spacing). */
+-    val appItemSpacingDp: Float = 7f,
++    val appItemSpacingDp: Float = 10f,
+     val mediaWidgetPosition: WidgetPosition = WidgetPosition.BELOW_CLOCK,
+     val showSearchFab: Boolean = true,
+     val webSuggestionsEnabled: Boolean = true,
+diff --git a/app/src/main/java/com/catlaunta/ui/Clock.kt b/app/src/main/java/com/catlaunta/ui/Clock.kt
+index 49fcc25..3f7292f 100644
+--- a/app/src/main/java/com/catlaunta/ui/Clock.kt
++++ b/app/src/main/java/com/catlaunta/ui/Clock.kt
+@@ -111,7 +111,7 @@ fun ClockHeader(
+     )
+ 
+     val (clockSize, clockLine) = when (settings.clockStyle) {
+-        ClockStyle.PIXEL_8BIT -> 44.sp to 52.sp
++        ClockStyle.PIXEL_8BIT -> 33.sp to 39.sp
+         ClockStyle.PIXEL_LEGIBLE -> 44.sp to 50.sp
+         ClockStyle.MINIMAL -> 54.sp to 60.sp
+     }
+diff --git a/app/src/main/java/com/catlaunta/ui/HomeScreen.kt b/app/src/main/java/com/catlaunta/ui/HomeScreen.kt
+index 2aa635c..849604c 100644
+--- a/app/src/main/java/com/catlaunta/ui/HomeScreen.kt
++++ b/app/src/main/java/com/catlaunta/ui/HomeScreen.kt
+@@ -528,17 +528,17 @@ fun HomeScreen(
+             Box(
+                 modifier = Modifier
+                     .align(Alignment.BottomEnd)
+-                    .padding(end = 18.dp, bottom = navBottom + 18.dp)
++                    .padding(end = 58.dp, bottom = navBottom + 36.dp)
+                     .size(54.dp)
+                     .clip(CircleShape)
+-                    .background(Color(0xFFA8B5E0))
++                    .background(Color(0xFF0A508F))
+                     .clickable { onOpenSearch() },
+                 contentAlignment = Alignment.Center,
+             ) {
+                 Icon(
+                     imageVector = Icons.Filled.Search,
+                     contentDescription = stringResource(R.string.search_apps),
+-                    tint = Color(0xFF101522),
++                    tint = Color.White,
+                     modifier = Modifier.size(24.dp),
+                 )
+             }
+@@ -579,7 +579,7 @@ fun HomeScreen(
+                     // (54.dp tall + 18.dp bottom margin + 12.dp gap) so the
+                     // last letters and the scrub bubble never merge with it.
+                     bottom = if (drawerOpen && settings.showSearchFab) {
+-                        navBottom + 84.dp
++                        navBottom + 102.dp
+                     } else {
+                         navBottom + 28.dp
+                     },
+@@ -660,7 +660,7 @@ private fun HomePage(
+             }
+             .nestedScroll(pullGestures),
+         contentPadding = PaddingValues(
+-            start = 24.dp,
++            start = 48.dp,
+             end = 52.dp,
+             top = statusTop + 8.dp,
+             bottom = navBottom + 28.dp,
+@@ -919,7 +919,7 @@ private fun DrawerPage(
+                     )
+                 },
+             contentPadding = PaddingValues(
+-                start = 24.dp,
++                start = 48.dp,
+                 end = 52.dp,
+                 top = statusTop + 8.dp,
+                 bottom = navBottom + 28.dp,
+diff --git a/app/src/main/java/com/catlaunta/ui/components/AppRow.kt b/app/src/main/java/com/catlaunta/ui/components/AppRow.kt
+index f400cef..7037c7a 100644
+--- a/app/src/main/java/com/catlaunta/ui/components/AppRow.kt
++++ b/app/src/main/java/com/catlaunta/ui/components/AppRow.kt
+@@ -123,7 +123,7 @@ fun AppRow(
+             )
+         }
+         if (!hideLabel) {
+-        Spacer(Modifier.width(20.dp))
++        Spacer(Modifier.width(24.dp))
+         if (notificationPreview == null) {
+             Text(
+                 text = app.label,
+@@ -318,7 +318,7 @@ fun FolderRow(
+                 )
+             }
+             if (!hideLabel) {
+-            Spacer(Modifier.width(20.dp))
++            Spacer(Modifier.width(24.dp))
+             Column(modifier = Modifier.weight(1f)) {
+                 Text(
+                     text = folder.name,
+diff --git a/app/src/main/java/com/catlaunta/ui/components/SideRail.kt b/app/src/main/java/com/catlaunta/ui/components/SideRail.kt
+index 71166bd..2026784 100644
+--- a/app/src/main/java/com/catlaunta/ui/components/SideRail.kt
++++ b/app/src/main/java/com/catlaunta/ui/components/SideRail.kt
+@@ -58,14 +58,14 @@ const val RAIL_HOME = "★"
+ const val RAIL_END = "end"
+ 
+ // Measured Niagara geometry (reference device 411x900 dp). See brief §3.
+-private const val RAIL_CELL_DP = 17f
+-private const val GLYPH_EXTRA_LEFT_SHIFT_DP = 6f
+-private const val GLYPH_CENTER_FROM_STRIP_END_DP = 21f
+-private const val WAVE_FINGER_TO_APEX_DP = 75f
+-private const val WAVE_APEX_TO_BUBBLE_DP = 33f
+-private const val WAVE_RADIUS_DP = 70f
+-private const val BUBBLE_MIN_CENTER_X_DP = 28f
+-private const val BUBBLE_SIZE_DP = 40f
++private const val RAIL_CELL_DP = 19.5f
++private const val GLYPH_EXTRA_LEFT_SHIFT_DP = 10f
++private const val GLYPH_CENTER_FROM_STRIP_END_DP = 25f
++private const val WAVE_FINGER_TO_APEX_DP = 86f
++private const val WAVE_APEX_TO_BUBBLE_DP = 38f
++private const val WAVE_RADIUS_DP = 80f
++private const val BUBBLE_MIN_CENTER_X_DP = 32f
++private const val BUBBLE_SIZE_DP = 46f
+ private val RailBubbleColor = Color(0xFF0A508F)
+ 
+ /** Slot under the finger. Slot i covers [top + i*cell, top + (i+1)*cell). */
+@@ -102,7 +102,7 @@ internal fun railWavePull(distanceY: Float, amplitude: Float, radius: Float): Fl
+ /**
+  * Dual side rail. WAVE is the Niagara-style alphabet scrubber adapted from
+  * the backup-v3 Grace implementation (full-height touch strip, drift,
+- * gaussian wave pull, pink bubble); CATEGORIES shows the six category
++ * gaussian wave pull, blue bubble); CATEGORIES shows the six category
+  * glyphs. The touch surface stays alive while the rail is faded out by
+  * the caller (auto-hide), so touching the edge revives it instantly.
+  */
+@@ -246,8 +246,8 @@ private fun WaveRail(
+                     contentAlignment = Alignment.Center,
+                 ) {
+                     when (entry) {
+-                        RAIL_END -> GearGlyphIcon(tint = palette.text, modifier = Modifier.size(12.dp))
+-                        RAIL_HOME -> StarOutlineGlyph(tint = palette.text, modifier = Modifier.size(12.dp))
++                        RAIL_END -> GearGlyphIcon(tint = palette.text, modifier = Modifier.size(14.dp))
++                        RAIL_HOME -> StarOutlineGlyph(tint = palette.text, modifier = Modifier.size(14.dp))
+                         else -> Text(
+                             text = entry,
+                             color = palette.text,
+@@ -282,13 +282,13 @@ private fun WaveRail(
+         ) {
+             val key = entries[scrub.selectedIndex.coerceIn(0, entries.lastIndex)]
+             when (key) {
+-                RAIL_END -> GearGlyphIcon(tint = Color.White, modifier = Modifier.size(22.dp))
+-                RAIL_HOME -> StarOutlineGlyph(tint = Color.White, modifier = Modifier.size(22.dp))
++                RAIL_END -> GearGlyphIcon(tint = Color.White, modifier = Modifier.size(25.dp))
++                RAIL_HOME -> StarOutlineGlyph(tint = Color.White, modifier = Modifier.size(25.dp))
+                 else -> Text(
+                     text = key,
+                     color = Color.White,
+                     fontFamily = fonts.body,
+-                    fontSize = 15.sp,
++                    fontSize = 17.sp,
+                     fontWeight = FontWeight.Bold,
+                     style = TextStyle(shadow = LocalLauncherShadow.current),
+                 )
+diff --git a/app/src/test/java/com/catlaunta/ui/components/SideRailGeometryTest.kt b/app/src/test/java/com/catlaunta/ui/components/SideRailGeometryTest.kt
+index d6efea5..a08621a 100644
+--- a/app/src/test/java/com/catlaunta/ui/components/SideRailGeometryTest.kt
++++ b/app/src/test/java/com/catlaunta/ui/components/SideRailGeometryTest.kt
+@@ -3,43 +3,56 @@ package com.catlaunta.ui.components
+ import org.junit.Assert.assertEquals
+ import org.junit.Test
+ 
++/**
++ * Los valores están en dp reales de CatLaunta. Los vectores salen de fotogramas de Niagara
++ * convertidos con 2.289 px/dp (calibrado con el FAB de 54 dp, el margen de 18 dp y las filas
++ * de 43.04 / 31.76 dp de la propia app en la misma grabación).
++ */
+ class SideRailGeometryTest {
+-    private val cell = 17f
++    private val cell = 19.5f
+     private val n = 24
+-    private val top = 308f
++    private val top = 300f
+ 
+-    @Test fun slot_mapping_moves_one_letter_per_17dp() {
++    // Constantes del rail (SideRail.kt) expresadas aquí para el vector de la curva
++    private val restX = 23f              // 48 (franja) - 25 (GLYPH_CENTER_FROM_STRIP_END_DP)
++    private val apexOffset = 86f         // WAVE_FINGER_TO_APEX_DP
++    private val apexMin = -347.8f        // (32 + 38) - X de la franja (471.8 - 6 - 48)
++    private val radius = 80f             // WAVE_RADIUS_DP
++
++    @Test fun slot_mapping_moves_one_letter_per_cell() {
+         assertEquals(0, railSlotAt(top + 1f, top, cell, n))
+-        assertEquals(1, railSlotAt(top + 17f + 1f, top, cell, n))
++        assertEquals(1, railSlotAt(top + cell + 1f, top, cell, n))
+         assertEquals(23, railSlotAt(top + 23 * cell + 1f, top, cell, n))
+-        assertEquals(23, railSlotAt(10_000f, top, cell, n))
++        assertEquals(23, railSlotAt(10_000f, top, cell, n))     // clamp
+         assertEquals(0, railSlotAt(-10_000f, top, cell, n))
+     }
+ 
+     @Test fun overshoot_drags_the_column_and_it_stays() {
+         val s = railShiftAt(y = 10f, top = top, cell = cell, count = n, previous = 0f)
+-        assertEquals(-298f, s, 0.01f)
+-        assertEquals(s, railShiftAt(200f, top, cell, n, s), 0.001f)
+-        val s2 = railShiftAt(y = 716f + 20f, top = top, cell = cell, count = n, previous = 0f)
++        assertEquals(-290f, s, 0.01f)                           // la primera celda queda bajo el dedo
++        assertEquals(s, railShiftAt(200f, top, cell, n, s), 0.001f)   // volver al medio no lo mueve
++        val s2 = railShiftAt(y = top + n * cell + 20f, top = top, cell = cell, count = n, previous = 0f)
+         assertEquals(20f, s2, 0.01f)
+     }
+ 
++    // Dedo cerca del borde derecho (fotograma de referencia 1): X de ventana 436 dp -> local 18.2 dp
+     @Test fun bend_finger_near_edge() {
+-        val amp = railBendAmplitude(fingerX = 23f, restX = 27f, apexOffset = 75f, apexMinX = -296f)
+-        assertEquals(79f, amp, 1f)
+-        assertEquals(amp, railWavePull(0f, amp, 70f), 0.01f)
+-        assertEquals(52f, railWavePull(68f, amp, 70f), 3f)
+-        assertEquals(0f, railWavePull(400f, amp, 70f), 0.5f)
++        val amp = railBendAmplitude(fingerX = 18.2f, restX = restX, apexOffset = apexOffset, apexMinX = apexMin)
++        assertEquals(91f, amp, 1.5f)
++        assertEquals(amp, railWavePull(0f, amp, radius), 0.01f)
++        assertEquals(60f, railWavePull(78f, amp, radius), 4f)
++        assertEquals(0f, railWavePull(460f, amp, radius), 0.5f)
+     }
+ 
++    // Dedo a la izquierda, curva muy abierta (fotograma de referencia 2): X de ventana 149 dp -> local -268.8 dp
+     @Test fun bend_finger_far_left() {
+-        val amp = railBendAmplitude(fingerX = -227f, restX = 27f, apexOffset = 75f, apexMinX = -296f)
+-        assertEquals(323f, amp, 1f)
+-        assertEquals(130f, railWavePull(203f, amp, 70f), 5f)
++        val amp = railBendAmplitude(fingerX = -268.8f, restX = restX, apexOffset = apexOffset, apexMinX = apexMin)
++        assertEquals(371f, amp, 1.5f)
++        assertEquals(149f, railWavePull(233f, amp, radius), 6f)
+     }
+ 
+     @Test fun no_bend_when_finger_is_right_of_rest() {
+-        assertEquals(0f, railBendAmplitude(fingerX = 200f, restX = 27f, apexOffset = 75f, apexMinX = -296f), 0.001f)
+-        assertEquals(0f, railWavePull(0f, 0f, 70f), 0.001f)
++        assertEquals(0f, railBendAmplitude(fingerX = 200f, restX = restX, apexOffset = apexOffset, apexMinX = apexMin), 0.001f)
++        assertEquals(0f, railWavePull(0f, 0f, radius), 0.001f)
+     }
+ }
